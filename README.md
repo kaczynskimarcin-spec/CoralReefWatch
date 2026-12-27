@@ -2,6 +2,8 @@
 
 Interaktywny globus: które z 29 znanych raf są zagrożone bieleniem i jak to się zmieniało przez 10 lat.
 
+Na podstronie `globe/` jest drugi globus: 214 raf tydzień po tygodniu przez ostatnie 2 lata, po angielsku.
+
 ## Uruchomienie u siebie
 
 W terminalu, w folderze projektu:
@@ -12,11 +14,12 @@ Potem otwórz w przeglądarce http://localhost:8000. Samo kliknięcie `index.htm
 
 ## Aktualizacja danych
 
-Dzieje się sama: GitHub codziennie wieczorem uruchamia `.github/workflows/dane.yml`, pobiera dane z NOAA i publikuje stronę. Przebieg widać w zakładce **Actions**, tam też można uruchomić ją ręcznie (Run workflow). Gdy NOAA nie odpowiada, zostają poprzednie dane.
+Dzieje się sama: GitHub codziennie wieczorem uruchamia `.github/workflows/dane.yml`, pobiera dane z NOAA i publikuje stronę. Przebieg widać w zakładce **Actions**, tam też można uruchomić ją ręcznie (Run workflow). Gdy NOAA nie odpowiada, zostają poprzednie dane. Podstronę `globe/` tak samo odświeża `.github/workflows/globe.yml`.
 
 Ręcznie na komputerze:
 
     python scripts/fetch_dhw.py
+    python scripts/fetch_globe.py
 
 Skrypt nie wymaga instalowania bibliotek. Przed własnymi zmianami zrób `git pull`, bo automat zapisuje dane w repozytorium.
 
@@ -48,4 +51,5 @@ Skrypt nie wymaga instalowania bibliotek. Przed własnymi zmianami zrób `git pu
 - Zdjęcia z daleka: NASA Blue Marble Next Generation, grudzień 2004 (kafelki w `data/earth`), a przy zbliżaniu NASA GIBS. https://earthdata.nasa.gov/gibs
 - Globus: MapLibre GL JS (licencja BSD-3-Clause).
 - Opisy raf w `data/reefs.json` są napisane dla tego projektu, nie pochodzą z NOAA.
+- Podstrona `globe/`: przerobiony projekt ReefWatch (FullyHacks 2026), autorzy: Cody Le, Tom Thach, Richard i makardric. README oryginału podaje licencję MIT. https://github.com/lecodyy/ReefWatch Dane: https://api.coral.tsr.lol (na podstawie NOAA Coral Reef Watch). Biblioteki: globe.gl i three.js.
 - Czas odbudowy: Gouezo i in. (2019), Proceedings of the Royal Society B. https://pmc.ncbi.nlm.nih.gov/articles/PMC6408889/
