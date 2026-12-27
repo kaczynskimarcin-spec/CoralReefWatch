@@ -8,8 +8,12 @@ const levelOf = (dhw) => (dhw >= 8 ? 2 : dhw >= 4 ? 1 : 0);
 const MONTH_NAMES = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec",
   "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
 const $ = (selector) => document.querySelector(selector);
-// Obcinamy zamiast zaokrąglać, żeby 7,96 nie wyglądało jak 8,0 w kolorze 4–8.
-const number = (value) => (Math.floor(value * 10 + 1e-6) / 10).toFixed(1).replace(".", ",");
+// Zwykłe zaokrąglenie, chyba że przeskoczyłoby próg: 7,96 ma zostać 7,9, a nie 8,0 w kolorze 4–8.
+const number = (value) => {
+  const rounded = Math.round(value * 10) / 10;
+  const shown = levelOf(rounded) > levelOf(value) ? rounded - 0.1 : rounded;
+  return shown.toFixed(1).replace(".", ",");
+};
 const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -59,6 +63,7 @@ async function start() {
     }
   });
 
+  showSummary();
   drawStars();
   update();
   createMap();
@@ -109,7 +114,7 @@ function prepareFarBlobs() {
   const latOf = (y) => Math.atan(Math.sinh(((FAR.height / 2 - y - 0.5) * 2 * Math.PI) / FAR.width));
   farBlobs = reefs.map((reef) => {
     const [lon, lat] = markerOf(reef).map((v) => v * RAD);
-    const pixels = [], power = [];
+    const pixels = [], power = [], weight = [];
     for (let y = 0; y < FAR.height; y++) {
       const la = latOf(y);
       if (Math.abs(la - lat) > 0.33) continue;
@@ -123,10 +128,10 @@ function prepareFarBlobs() {
         const n = cloud(Math.cos(la) * Math.cos(lo) * 7, Math.cos(la) * Math.sin(lo) * 7, Math.sin(la) * 7);
         const d = (km / reach) * (1 + n * 0.75);
         const p = Math.exp(-(Math.max(0, d) ** 2.6)) * (1 - smoothstep(1700, 2050, km));
-        if (p > 0.02) { pixels.push(y * FAR.width + x); power.push(p); }
+        if (p > 0.02) { pixels.push(y * FAR.width + x); power.push(p); weight.push(p ** 6); }
       }
     }
-    return { pixels: Uint32Array.from(pixels), power: Float32Array.from(power) };
+    return { pixels: Uint32Array.from(pixels), power: Float32Array.from(power), weight: Float32Array.from(weight) };
   });
 }
 
@@ -169,12 +174,19 @@ const heatOf = (reef) => Math.min(13, reef.dhw[current]);
 
 function drawHeat() {
   if (!farBlobs.length) prepareFarBlobs();
-  const values = new Float32Array(FAR.width * FAR.height);
+  // Średnia ważona bliskością: przy samej rafie decyduje jej własna wartość, więc punkt i mgiełka mają ten sam kolor.
+  const size = FAR.width * FAR.height;
+  const sum = new Float32Array(size), weights = new Float32Array(size), values = new Float32Array(size);
   reefs.forEach((reef, k) => {
-    const heat = heatOf(reef), { pixels, power } = farBlobs[k];
-    if (heat < 0.2) return;
-    for (let i = 0; i < pixels.length; i++) values[pixels[i]] = Math.max(values[pixels[i]], heat * power[i]);
+    const heat = heatOf(reef), { pixels, power, weight } = farBlobs[k];
+    for (let i = 0; i < pixels.length; i++) {
+      const p = pixels[i], w = weight[i];
+      sum[p] += heat * w;
+      weights[p] += w;
+      values[p] = Math.max(values[p], power[i]);
+    }
   });
+  for (let p = 0; p < size; p++) if (weights[p] > 0) values[p] *= sum[p] / weights[p];
   paint(farCanvas, values);
   if (nearReef !== selected) prepareNearBlob(selected);
   paint(nearCanvas, nearBlob.map((p) => p * heatOf(selected)));
@@ -190,15 +202,150 @@ function drawHeat() {
 // ---------- Kafelki: wycinamy wodę, żeby ląd i rafy leżały NAD mgiełką ----------
 
 const SATELLITES = {
-  far: (z, x, y) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/${z}/${y}/${x}.jpeg`,
+  far: (z, x, y) => `data/earth/${z}/${x}/${y}.webp`, // zimowa Blue Marble z NASA
+  mid: (z, x, y) => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/${z}/${y}/${x}.jpeg`,
   near: (z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/${z}/${y}/${x}.jpg`,
 };
 
+async function fetchTile(url, signal) {
+  const get = () => fetch(url, { signal }).then((response) => {
+    if (!response.ok) throw new Error(`Kafelek ${response.status}`);
+    return response.blob();
+  });
+  // Przy słabym łączu próbujemy jeszcze trzy razy, za każdym razem po dłuższej przerwie.
+  for (const wait of [300, 900, 2000]) {
+    try {
+      return await createImageBitmap(await get());
+    } catch (error) {
+      if (signal.aborted) throw error;
+      await new Promise((done) => setTimeout(done, wait));
+    }
+  }
+  return createImageBitmap(await get());
+}
+
+// Ostatnio używane zdjęcia z bliska: każde przydaje się też sąsiednim kafelkom.
+const nearPhotos = new Map();
+function nearPhoto(z, x, y) {
+  const url = SATELLITES.near(z, x, y);
+  if (!nearPhotos.has(url)) {
+    const photo = fetchTile(url, new AbortController().signal);
+    photo.catch(() => nearPhotos.delete(url));
+    nearPhotos.set(url, photo);
+    if (nearPhotos.size > 150) nearPhotos.delete(nearPhotos.keys().next().value);
+  }
+  return nearPhotos.get(url);
+}
+
+// O ile niebieski przewyższa czerwony, uśredniony z kwadratu 17 × 17 pikseli.
+// Kompresja JPEG zapisuje kolor w grubych kratkach i bez tego brzeg byłby schodkowy.
+function blueOverRed(d, s) {
+  const R = 8;
+  let from = new Float32Array(s * s), to = new Float32Array(s * s);
+  for (let p = 0; p < from.length; p++) from[p] = d[p * 4 + 2] - d[p * 4];
+  for (const [step, line] of [[1, s], [s, 1]]) {
+    for (let k = 0; k < s; k++) {
+      const at = (j) => k * line + Math.min(s - 1, Math.max(0, j)) * step;
+      let sum = 0;
+      for (let j = -R; j <= R; j++) sum += from[at(j)];
+      for (let j = 0; j < s; j++) {
+        to[at(j)] = sum / (2 * R + 1);
+        sum += from[at(j + R + 1)] - from[at(j - R)];
+      }
+    }
+    [from, to] = [to, from];
+  }
+  return from;
+}
+
+// Zwraca 1 tam, gdzie jest głęboka woda, a 0 na lądzie i rafie. Patrzy też na pas sąsiednich kafelków,
+// żeby na łączeniach nie było widać szwów.
+const MARGIN = 160;
+async function deepWater(z, x, y, n) {
+  const s = n + 2 * MARGIN, size = s * s, world = 2 ** z;
+  const context = new OffscreenCanvas(s, s).getContext("2d", { willReadFrequently: true });
+  await Promise.all([-1, 0, 1].flatMap((dx) => [-1, 0, 1].map(async (dy) => {
+    if (y + dy < 0 || y + dy >= world) return;
+    const photo = await nearPhoto(z, (x + dx + world) % world, y + dy).catch(() => null);
+    if (photo) context.drawImage(photo, MARGIN + dx * n, MARGIN + dy * n);
+  })));
+  const d = context.getImageData(0, 0, s, s).data;
+  const tint = blueOverRed(d, s);
+  // 3 = na pewno woda, 2 = raczej woda, 1 = ciemna obwódka rafy, 0 = ląd lub płycizna
+  const kind = new Uint8Array(size), murky = new Uint8Array(size);
+  for (let p = 0, i = 0; p < size; p++, i += 4) {
+    const green = d[i + 1], blue = d[i + 2] - Math.max(d[i], green);
+    const grey = green - d[i] < 22; // jaśniejsza, szarawa woda; rafa jest wyraźnie turkusowa
+    if (green >= 50 && green < 125 && blue > 3 && grey) kind[p] = 2;
+    else if (green < 68) kind[p] = blue > 3 && green < 62 ? 3 : blue > -4 && green < 50 ? 2 : blue > -9 ? 1 : 0;
+    // Mętna, zielonkawa woda przy brzegu: ciemna i prawie bez czerwieni, inaczej niż las.
+    murky[p] = green < 58 && d[i] < 16 && tint[p] > 7 ? 1 : 0;
+  }
+  const sea = new Float32Array(size), seen = new Uint8Array(size);
+  const stack = new Int32Array(size), group = new Int32Array(size);
+  // Zbiera wszystkie połączone piksele, które mają co najmniej podany rodzaj.
+  const flood = (start, least) => {
+    let top = 0, count = 0, border = false;
+    const visit = (q) => { if (!seen[q] && kind[q] >= least) { seen[q] = 1; stack[top++] = q; } };
+    visit(start);
+    while (top) {
+      const p = stack[--top], column = p % s;
+      group[count++] = p;
+      if (column > 0) visit(p - 1); else border = true;
+      if (column < s - 1) visit(p + 1); else border = true;
+      if (p >= s) visit(p - s); else border = true;
+      if (p < size - s) visit(p + s); else border = true;
+    }
+    return { count, border };
+  };
+  // Małe, zamknięte plamy to cienie w dolinach, a nie morze: pomijamy je.
+  const smallest = Math.min(9000, Math.max(30, 1500 * 4 ** (z - 13)));
+  const starts = [];
+  for (let p = 0; p < size; p++) {
+    if (kind[p] !== 3 || seen[p]) continue;
+    const { count, border } = flood(p, 3);
+    if (border || count >= smallest) starts.push(p);
+  }
+  // Od prawdziwego morza rozlewamy się na „raczej wodę”, np. w głąb zatok.
+  seen.fill(0);
+  for (const start of starts) {
+    if (seen[start]) continue;
+    const { count } = flood(start, 2);
+    for (let i = 0; i < count; i++) sea[group[i]] = 1;
+  }
+  // I jeszcze o kilka pikseli w ciemną obwódkę raf.
+  for (let step = 0; step < 4; step++) {
+    const grow = [];
+    for (let p = s; p < size - s; p++) {
+      if (kind[p] && !sea[p] && (sea[p - 1] || sea[p + 1] || sea[p - s] || sea[p + s])) grow.push(p);
+    }
+    for (const p of grow) sea[p] = 1;
+  }
+  // W mętnej wodzie mgiełka stopniowo znika z odległością od czystego morza.
+  // Zasięg jest mniejszy niż MARGIN, więc sąsiednie kafelki liczą to samo.
+  const REACH = MARGIN - 10;
+  let edge = [];
+  for (let p = s; p < size - s; p++) if (sea[p]) edge.push(p);
+  for (let step = 1; step < REACH && edge.length; step++) {
+    const next = [], value = 1 - smoothstep(REACH * 0.45, REACH, step);
+    for (const p of edge) {
+      for (const q of [p - 1, p + 1, p - s, p + s]) {
+        if (q >= s && q < size - s && murky[q] && !sea[q]) { sea[q] = value; next.push(q); }
+      }
+    }
+    edge = next;
+  }
+  const result = new Float32Array(n * n);
+  for (let row = 0; row < n; row++) result.set(sea.subarray((row + MARGIN) * s + MARGIN, (row + MARGIN) * s + MARGIN + n), row * n);
+  return result;
+}
+
 async function satelliteTile({ url }, abort) {
   const [, mode, kind, z, x, y] = url.match(/^reef:\/\/(\w+)\/(\w+)\/(\d+)\/(\d+)\/(\d+)/);
-  const response = await fetch(SATELLITES[kind](z, x, y), { signal: abort.signal });
-  if (!response.ok) throw new Error(`Kafelek ${response.status}`);
-  const bitmap = await createImageBitmap(await response.blob());
+  const bitmap = kind === "near"
+    ? await nearPhoto(Number(z), Number(x), Number(y))
+    : await fetchTile(SATELLITES[kind](z, x, y), abort.signal);
+  if (mode === "base" && kind !== "near") return { data: bitmap };
   const n = bitmap.width;
   const canvas = new OffscreenCanvas(n, n);
   const context = canvas.getContext("2d", { willReadFrequently: true });
@@ -206,16 +353,18 @@ async function satelliteTile({ url }, abort) {
   const pixels = context.getImageData(0, 0, n, n);
   const d = pixels.data;
   const alpha = new Float32Array(n * n);
+  const water = mode === "cut" && kind === "near" ? await deepWater(Number(z), Number(x), Number(y), n) : null;
   for (let i = 0, p = 0; p < alpha.length; i += 4, p++) {
     const r = d[i], g = d[i + 1], b = d[i + 2];
     if (mode === "base") {
       // Jednolity granat = brak zdjęcia na otwartym morzu. Prześwituje spod niego NASA.
       alpha[p] = Math.abs(r - 23) < 4 && Math.abs(g - 41) < 4 && Math.abs(b - 74) < 4 ? 0 : 1;
-    } else if (kind === "far") {
-      alpha[p] = 1 - smoothstep(4, 18, b - r);
+    } else if (water) {
+      alpha[p] = 1 - water[p];
     } else {
-      // Głęboka woda jest ciemna i niebieska; płytka rafa jest jasna i turkusowa.
-      alpha[p] = 1 - smoothstep(-9, -2, b - Math.max(r, g)) * (1 - smoothstep(48, 88, g));
+      // Woda jest niebieska albo, w głębokich rowach, prawie czarna.
+      const trench = b < 48 && b >= Math.max(r, g) - 1;
+      alpha[p] = trench ? 0 : 1 - smoothstep(4, 18, b - r);
     }
   }
   for (let y0 = 0; y0 < n; y0++) {
@@ -240,7 +389,7 @@ const HOME_LAT = 8;
 function layout() {
   const w = innerWidth, h = innerHeight;
   const pad = isPhone()
-    ? { top: 84, bottom: $("#panel").offsetHeight, left: 0, right: 0 }
+    ? { top: 106, bottom: $("#panel").offsetHeight, left: 0, right: 0 }
     : { top: 0, bottom: 0, left: 0, right: 404 };
   const free = { w: w - pad.left - pad.right, h: h - pad.top - pad.bottom };
   return { pad, x: pad.left + free.w / 2, y: pad.top + free.h / 2, radius: Math.min(free.w * 0.42, free.h * (isPhone() ? 0.41 : 0.4)) };
@@ -306,23 +455,28 @@ function createMap() {
       projection: { type: "globe" },
       sky: { "atmosphere-blend": byZoom(0, 0.9, 5, 0.6, 7, 0) },
       sources: {
-        far: { type: "raster", tiles: [SATELLITES.far("{z}", "{x}", "{y}")], tileSize, maxzoom: 8 },
+        far: tiles("base", "far", 0, 5),
+        mid: tiles("base", "mid", 4, 8),
         near: tiles("base", "near", 7, 14),
         heatFar: { type: "canvas", canvas: farCanvas, animate: false,
           coordinates: [[-180, FAR.lat], [180, FAR.lat], [180, -FAR.lat], [-180, -FAR.lat]] },
         heatNear: { type: "canvas", canvas: nearCanvas, animate: false, coordinates: nearCorners(selected) },
-        landFar: tiles("cut", "far", 0, 8),
+        landFar: tiles("cut", "far", 0, 5),
+        landMid: tiles("cut", "mid", 4, 8),
         landNear: tiles("cut", "near", 7, 14),
         reefs: { type: "geojson", data: reefPoints() },
       },
       layers: [
         { id: "ocean", type: "background", paint: { "background-color": "#061330" } },
-        { id: "far", type: "raster", source: "far" },
-        { id: "near", type: "raster", source: "near", paint: { "raster-opacity": byZoom(7, 0, 8.5, 1) } },
+        // Trzy zdjęcia przechodzą w siebie przy zbliżaniu: far (cała planeta), mid (region), near (rafa).
+        { id: "far", type: "raster", source: "far", maxzoom: 6 },
+        { id: "mid", type: "raster", source: "mid", minzoom: 4.5, paint: { "raster-opacity": byZoom(4.5, 0, 5.5, 1) } },
+        { id: "near", type: "raster", source: "near", minzoom: 7, paint: { "raster-opacity": byZoom(7, 0, 8.5, 1) } },
         { id: "heat-far", type: "raster", source: "heatFar", paint: { "raster-fade-duration": 0, "raster-opacity": byZoom(7.5, 1, 9, 0) } },
         { id: "heat-near", type: "raster", source: "heatNear", paint: { "raster-fade-duration": 0, "raster-opacity": byZoom(7.5, 0, 9, 0.92) } },
-        { id: "land-far", type: "raster", source: "landFar", paint: { "raster-opacity": byZoom(4, 0.82, 6, 1, 8, 1, 9, 0) } },
-        { id: "land-near", type: "raster", source: "landNear", paint: { "raster-opacity": byZoom(7, 0, 8.5, 1) } },
+        { id: "land-far", type: "raster", source: "landFar", maxzoom: 6, paint: { "raster-opacity": 0.82 } },
+        { id: "land-mid", type: "raster", source: "landMid", minzoom: 4.5, maxzoom: 9, paint: { "raster-opacity": byZoom(4.5, 0, 5.5, 1, 8, 1, 9, 0) } },
+        { id: "land-near", type: "raster", source: "landNear", minzoom: 7, paint: { "raster-opacity": byZoom(7, 0, 8.5, 1) } },
         { id: "glow", type: "circle", source: "reefs", paint: { "circle-color": colors, "circle-radius": 14 * k, "circle-blur": 1, "circle-opacity": byZoom(7, 0.8, 8.5, 0) } },
         { id: "core", type: "circle", source: "reefs", layout: { "circle-sort-key": ["get", "level"] },
           paint: { "circle-color": colors, "circle-radius": ["match", ["get", "level"], 0, 4.5 * k, 6.5 * k], "circle-opacity": byZoom(7, 1, 8.5, 0) } },
@@ -397,10 +551,46 @@ function drawStars() {
   }
 }
 
+// ---------- Lata spokoju ----------
+
+const RECOVERY_YEARS = 9; // dolna granica z badania w Palau: co najmniej 9–12 lat
+
+// Ile miesięcy minęło od ostatniego miesiąca z DHW 8+ (null = nie było go od początku danych).
+function calmMonths(reef, until) {
+  for (let i = until; i >= 0; i--) if (reef.dhw[i] >= 8) return until - i;
+  return null;
+}
+
+function duration(count) {
+  if (count < 12) return `${count} ${count === 1 ? "miesiąc" : count >= 2 && count <= 4 ? "miesiące" : "miesięcy"}`;
+  const years = Math.floor((count / 12) * 10) / 10;
+  return Number.isInteger(years) ? `${years} ${years === 1 ? "rok" : years < 5 ? "lata" : "lat"}` : `${String(years).replace(".", ",")} roku`;
+}
+
+function showSummary() {
+  const last = months.length - 1;
+  const calm = reefs.map((reef) => calmMonths(reef, last)).filter((count) => count !== null);
+  const recovered = calm.filter((count) => count >= RECOVERY_YEARS * 12).length;
+  const rest = recovered
+    ? `Tylko ${recovered} z nich miało potem co najmniej ${RECOVERY_YEARS} lat spokoju.`
+    : `Żadna nie miała potem ${RECOVERY_YEARS} lat spokoju, minimum na odbudowę.`;
+  $("#summary").innerHTML = `<b>${calm.length} z ${reefs.length} raf</b> przekroczyło próg 8 w ciągu 10 lat. <span>${rest}</span>`;
+}
+
+function showCalm() {
+  const count = calmMonths(selected, current);
+  $("#calm b").textContent = count === null
+    ? `od początku ${months[0].slice(0, 4)} r.`
+    : count === 0 ? "próg przekroczony" : duration(count);
+  const years = (count ?? current + 1) / 12;
+  $("#calm .bar i").style.width = `${Math.min(100, (years / 12) * 100)}%`;
+  $("#calm").className = years >= RECOVERY_YEARS ? "low" : years >= 3 ? "mid" : "high";
+}
+
 // ---------- Panel ----------
 
 function drawChart(reef) {
-  const W = 330, H = isPhone() ? 88 : 185, right = 26, top = 6, bottom = 24;
+  const W = 330, H = isPhone() ? 88 : innerHeight < 820 ? 125 : 185, right = 26, top = 6, bottom = 24;
   const max = Math.max(12, ...reef.dhw) * 1.04;
   const step = (W - right) / months.length;
   const y = (v) => H - bottom - (v / max) * (H - top - bottom);
@@ -447,6 +637,7 @@ function update() {
   $("#reef-now strong").textContent = number(value);
   $("#reef-now span").textContent = `DHW, ${level.risk}`;
   $("#reef-text").textContent = `${selected.description} ${level.text}`;
+  showCalm();
   drawChart(selected);
   map?.getSource("reefs")?.setData(reefPoints());
   drawHeat();

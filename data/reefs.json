@@ -26,5 +26,6 @@
  {"id": "palau", "name": "Palau", "country": "Palau", "description": "Wyspiarskie państwo na zachodnim Pacyfiku z bardzo bogatymi rafami.", "lon": 134.4, "lat": 7.35, "zoom": 10.6},
  {"id": "fiji", "name": "Fidżi", "country": "Fidżi", "description": "Rafy wokół setek wysp na południowym Pacyfiku.", "lon": 178.5, "lat": -18.8, "zoom": 10.6},
  {"id": "western_new_caledonia", "name": "Nowa Kaledonia", "country": "Nowa Kaledonia (Francja)", "description": "Jedna z najdłuższych raf barierowych świata otacza tu ogromną lagunę.", "lon": 166.3, "lat": -22.45, "zoom": 10.4},
+ {"id": "northern_line_islands", "name": "Kiritimati", "country": "Kiribati", "description": "Atol na środku Pacyfiku, który w upale z lat 2015–2016 stracił około 89% twardych koralowców.", "lon": -157.4, "lat": 1.86, "zoom": 10.6, "marker": [-157.54, 1.9]},
  {"id": "society_archipelago", "name": "Moorea i Tahiti", "country": "Polinezja Francuska", "description": "Rafy otaczające wulkaniczne wyspy na środku Pacyfiku.", "lon": -149.83, "lat": -17.53, "zoom": 11.8, "marker": [-149.83, -17.602]}
 ]
