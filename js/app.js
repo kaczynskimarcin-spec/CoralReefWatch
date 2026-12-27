@@ -69,19 +69,35 @@ async function start() {
 const HEAT_SCALE = 6;        // musi się zgadzać z fetch_heat.py
 const HEAT_LAT = 40.9799;    // zasięg obrazów z fetch_heat.py
 const heatCanvas = document.createElement("canvas");
-heatCanvas.width = 2880;
-heatCanvas.height = 720;
-const heatContext = heatCanvas.getContext("2d", { willReadFrequently: true });
+heatCanvas.width = 2160;
+heatCanvas.height = 540;
+const heatContext = heatCanvas.getContext("2d");
+// Roboczy obraz do czytania wartości, osobno od tego, który trafia na mapę (szybciej).
+const makeWork = (width, height) => Object.assign(document.createElement("canvas"), { width, height }).getContext("2d", { willReadFrequently: true });
+const smallWork = makeWork(1440, 360);
+const work = makeWork(2160, 540);
 const heatImages = new Map();
 const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// Kolor [r, g, b, krycie] dla jasności 0–255. Poniżej progu 4 ocean zostaje czysty.
-const HEAT_COLORS = Array.from({ length: 256 }, (_, i) => {
-  const dhw = i / HEAT_SCALE;
-  const red = smoothstep(7.7, 8.3, dhw);
-  const mix = (a, b) => a + (b - a) * red;
-  return [mix(251, 238), mix(179, 62), mix(21, 75), 255 * smoothstep(3.7, 4.3, dhw) * mix(0.44, 0.42)];
-});
+// Cienkie, świecące linie na progach 4 i 8 rysujemy osobno.
+const lineCanvas = document.createElement("canvas");
+lineCanvas.width = heatCanvas.width;
+lineCanvas.height = heatCanvas.height;
+const lineContext = lineCanvas.getContext("2d");
+
+// Wypełnienie: [DHW, r, g, b, krycie]. Jaskrawe barwy, ale przezroczyste.
+const HEAT_COLORS = (() => {
+  const stops = [[0, 0, 225, 255, 0], [0.8, 0, 225, 255, 0], [2.5, 0, 230, 240, 0.26], [3.9, 40, 240, 215, 0.36],
+    [4.1, 255, 190, 0, 0.46], [7.9, 255, 125, 0, 0.54], [8.1, 255, 45, 55, 0.54], [16, 255, 25, 60, 0.62], [43, 255, 10, 95, 0.7]];
+  return Array.from({ length: 256 }, (_, i) => {
+    const dhw = i / HEAT_SCALE;
+    const k = Math.max(1, stops.findIndex((stop) => stop[0] >= dhw));
+    const [from, to] = [stops[k - 1], stops[k]];
+    const part = (dhw - from[0]) / (to[0] - from[0]);
+    return [1, 2, 3, 4].map((c) => (from[c] + (to[c] - from[c]) * part) * (c === 4 ? 255 : 1));
+  });
+})();
+const LINE_COLORS = [null, [255, 214, 70], [255, 105, 120]];
 
 function loadHeat(index) {
   const month = months[index];
@@ -98,27 +114,65 @@ function loadHeat(index) {
   return heatImages.get(month);
 }
 
+// Przy szybkim przesuwaniu suwaka rysujemy najwyżej co 150 ms, zawsze kończąc na ostatnim miesiącu.
+let heatTimer = 0;
+let lastHeat = 0;
+function requestHeat() {
+  clearTimeout(heatTimer);
+  heatTimer = setTimeout(drawHeat, Math.max(0, lastHeat + 150 - performance.now()));
+}
+
 async function drawHeat() {
+  lastHeat = performance.now();
   const wanted = current;
   const image = await loadHeat(wanted);
+  await new Promise(requestAnimationFrame);
   if (wanted !== current) return; // suwak pojechał dalej
   const { width, height } = heatCanvas;
   heatContext.clearRect(0, 0, width, height);
   if (image) {
-    heatContext.imageSmoothingQuality = "high";
-    heatContext.filter = "blur(4px)";
-    heatContext.drawImage(image, 0, 0, width, height);
-    heatContext.filter = "none";
-    const pixels = heatContext.getImageData(0, 0, width, height);
-    const d = pixels.data;
+    smallWork.filter = "blur(3px)";
+    smallWork.clearRect(0, 0, 1440, 360);
+    smallWork.drawImage(image, 0, 0);
+    work.clearRect(0, 0, width, height);
+    work.drawImage(smallWork.canvas, 0, 0, width, height);
+    const pixels = work.getImageData(0, 0, width, height);
+    const lines = lineContext.createImageData(width, height);
+    // Cały piksel naraz jako jedna liczba (kolejność bajtów: krycie, b, g, r), bo tak jest wielokrotnie szybciej.
+    const fill = new Uint32Array(pixels.data.buffer);
+    const line = new Uint32Array(lines.data.buffer);
+    const pack = (r, g, b, a) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+    const zone = new Uint8Array(width * height);
+    for (let p = 0; p < zone.length; p++) {
+      const value = fill[p] & 255;
+      zone[p] = value >= 8 * HEAT_SCALE ? 2 : value >= 4 * HEAT_SCALE ? 1 : 0;
+    }
+    const colors = new Uint32Array(256);
+    let lastEdge = -1, yellow = 0, red = 0;
     for (let y = 0; y < height; y++) {
-      const edge = smoothstep(0, 110, Math.min(y, height - 1 - y)); // łagodny koniec na 41°
-      for (let i = y * width * 4, end = i + width * 4; i < end; i += 4) {
-        const c = HEAT_COLORS[d[i]];
-        d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = c[3] * edge;
+      const edge = smoothstep(0, 82, Math.min(y, height - 1 - y)); // łagodny koniec na 41°
+      if (edge !== lastEdge) {
+        lastEdge = edge;
+        HEAT_COLORS.forEach(([r, g, b, a], i) => { colors[i] = pack(r, g, b, a * edge); });
+        yellow = pack(...LINE_COLORS[1], 255 * edge);
+        red = pack(...LINE_COLORS[2], 255 * edge);
+      }
+      const inside = y > 2 && y < height - 3;
+      for (let p = y * width, end = p + width; p < end; p++) {
+        fill[p] = colors[fill[p] & 255];
+        // Linia jest tam, gdzie obok leży niższa strefa.
+        const z = zone[p];
+        if (z && inside && (zone[p - 2] < z || zone[p + 2] < z || zone[p - 2 * width] < z || zone[p + 2 * width] < z)) {
+          line[p] = z === 2 ? red : yellow;
+        }
       }
     }
     heatContext.putImageData(pixels, 0, 0);
+    lineContext.putImageData(lines, 0, 0);
+    heatContext.filter = "blur(7px)"; // poświata
+    heatContext.drawImage(lineCanvas, 0, 0);
+    heatContext.filter = "none";
+    heatContext.drawImage(lineCanvas, 0, 0);
   }
   const source = map?.getSource("heat");
   if (source) {
@@ -312,7 +366,7 @@ function update() {
     drawChart(selected);
   }
   map?.getSource("reefs")?.setData(reefPoints());
-  drawHeat();
+  requestHeat();
 }
 
 start().catch((error) => {

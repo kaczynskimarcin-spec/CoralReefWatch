@@ -41,7 +41,7 @@ Pierwszy skrypt pobiera wartości dla raf, drugi kolory stresu na oceanie (za pi
 - Każdy miesiąc to najwyższa dzienna wartość w tym miesiącu. Ostatni miesiąc może być niepełny.
 - Wartość dotyczy całego regionu rafy. NOAA liczy ją z 90. percentyla stresu cieplnego, więc opisuje mocniej nagrzaną część regionu i może być wyższa niż w pojedynczym miejscu.
 - Punkt na globusie to środek regionu według NOAA, a nie dokładne położenie rafy.
-- Kolor na oceanie (od DHW 4) to światowa siatka DHW z NOAA, uśredniona do ok. 25 km i lekko wygładzona. Pokazuje średnią z okolicy, więc może mieć inny kolor niż punkt rafy, liczony z najcieplejszej części regionu.
+- Kolor na oceanie (turkus poniżej 4, pomarańcz 4-8, czerwień 8+) to światowa siatka DHW z NOAA, uśredniona do ok. 25 km i lekko wygładzona. Pokazuje średnią z okolicy, więc może mieć inny kolor niż punkt rafy, liczony z najcieplejszej części regionu.
 
 ## Źródła
 
