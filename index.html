@@ -3,49 +3,47 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Stres cieplny raf koralowych</title>
+  <title>Gdzie rafom jest za gorąco?</title>
   <meta name="description" content="Które rafy koralowe są zagrożone bieleniem i jak to się zmienia. Dane NOAA Coral Reef Watch.">
   <meta name="theme-color" content="#040d1f">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://unpkg.com/@fontsource/ibm-plex-sans-condensed@5.2.8/400.css">
+  <link rel="stylesheet" href="https://unpkg.com/@fontsource/ibm-plex-sans-condensed@5.2.8/600.css">
+  <link rel="stylesheet" href="https://unpkg.com/@fontsource/ibm-plex-mono@5.2.7/600.css">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <canvas id="stars" aria-hidden="true"></canvas>
   <div id="map" aria-label="Globus z rafami koralowymi"></div>
+  <div id="radar" aria-hidden="true"><div id="sweep"></div></div>
 
   <header>
-    <h1>Które rafy się przegrzewają?</h1>
-    <p>Obróć globus i dotknij punktu.</p>
+    <h1>Gdzie rafom jest za gorąco?</h1>
+    <ul aria-label="Legenda: DHW, czyli nagromadzone ciepło">
+      <li class="low"><i class="dot"></i><b>0–4</b><span>niskie ryzyko</span></li>
+      <li class="mid"><i class="dot"></i><b>4–8</b><span>ryzyko bielenia</span></li>
+      <li class="high"><i class="dot"></i><b>8+</b><span>wysokie ryzyko</span></li>
+    </ul>
   </header>
 
-  <section class="legend" aria-label="Legenda">
-    <h2>Stres cieplny (DHW)</h2>
-    <ul>
-      <li><i class="dot high"></i><b>8+</b><span>wysokie ryzyko bielenia</span><output data-count="2"></output></li>
-      <li><i class="dot mid"></i><b>4–8</b><span>ryzyko bielenia</span><output data-count="1"></output></li>
-      <li><i class="dot low"></i><b>0–4</b><span>poniżej progu</span><output data-count="0"></output></li>
-    </ul>
-  </section>
+  <main id="panel">
+    <section id="screen">
+      <div class="top">
+        <div><h2 id="reef-name"></h2><p id="reef-country"></p></div>
+        <div id="reef-now"><strong></strong><span></span></div>
+      </div>
+      <div id="chart"></div>
+      <p id="reef-text"></p>
+    </section>
+    <label for="month" id="month-label">Wczytuję dane…</label>
+    <input id="month" type="range" min="0" max="0" value="0" disabled>
+    <div id="years" aria-hidden="true"></div>
+    <p class="note">DHW to ryzyko bielenia, a nie potwierdzone bielenie. Źródło: <a href="https://coralreefwatch.noaa.gov/product/vs/data.php" target="_blank" rel="noopener">NOAA Coral Reef Watch</a>. <span id="data-date"></span> Mgiełka jest poglądowa: pokazuje wartość z punktu, a nie zmierzony zasięg.</p>
+  </main>
 
-  <aside id="panel" aria-live="polite" hidden>
-    <button id="close" type="button" aria-label="Zamknij">×</button>
-    <h2 id="reef-name"></h2>
-    <p id="reef-country"></p>
-    <p id="reef-now"><i class="dot"></i><strong></strong><span></span></p>
-    <div id="chart"></div>
-    <p id="chart-note"></p>
-    <p id="reef-text"></p>
-  </aside>
-
-  <footer>
-    <div class="time">
-      <label for="month" id="month-label">Wczytuję dane…</label>
-      <input id="month" type="range" min="0" max="0" value="0" disabled>
-      <div id="years" aria-hidden="true"></div>
-    </div>
-    <p><b>DHW to ryzyko bielenia, a nie potwierdzone bielenie.</b> Pokazuje ciepło nagromadzone w 12 tygodni, dla całego regionu rafy.</p>
-    <p>Źródło: <a href="https://coralreefwatch.noaa.gov/product/vs/data.php" target="_blank" rel="noopener">NOAA Coral Reef Watch</a>, produkt eksperymentalny. <span id="data-date"></span> Kolor na oceanie: siatka NOAA, ok. 25 km. Zdjęcia: NASA GIBS.</p>
-  </footer>
+  <button id="home" type="button" hidden>Cała planeta</button>
+  <footer>Zdjęcia: <a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless – https://s2maps.eu</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024), CC BY-NC-SA 4.0. Planeta z daleka: NASA Blue Marble</footer>
 
   <script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
   <script src="js/app.js"></script>
