@@ -29,6 +29,8 @@ body { background: var(--space); color: var(--ink); font: 400 16px/1.4 "IBM Plex
 header { position: absolute; top: 12px; left: 12px; padding: 16px; border-radius: 12px; pointer-events: none; transition: background .4s; }
 .near header { background: rgba(6, 12, 28, .74); }
 h1 { font-size: 30px; line-height: 1.15; font-weight: 600; text-shadow: 0 0 12px var(--space); }
+#summary { max-width: 310px; margin-top: 8px; font-size: 15px; color: var(--muted); text-shadow: 0 0 8px var(--space); }
+#summary b { color: var(--ink); font-weight: 600; }
 header ul { list-style: none; padding: 0; margin-top: 16px; display: grid; gap: 14px; }
 header li { display: grid; grid-template-columns: 22px auto; align-items: center; line-height: 1.2; }
 header .dot { grid-row: span 2; }
@@ -57,6 +59,14 @@ h2 { font-size: 25px; line-height: 1.12; font-weight: 600; }
 #chart .rule + text { fill: var(--c); }
 #chart .base { stroke: #3a5288; }
 #chart .cursor { stroke: #fff; }
+#calm { margin-bottom: 12px; padding: 10px 0; border: solid #1d2b52; border-width: 1px 0; font-size: 15px; }
+#calm p:first-child { display: flex; justify-content: space-between; gap: 10px; }
+#calm p:first-child span { white-space: nowrap; }
+#calm b { font-weight: 600; text-align: right; }
+#calm .hint { font-size: 13.5px; color: var(--muted); }
+/* Pasek ma 12 lat; jaśniejszy koniec to okno odbudowy 9–12 lat. */
+#calm .bar { height: 8px; margin: 7px 0 6px; border-radius: 4px; overflow: hidden; background: linear-gradient(90deg, #16234a 75%, #3d5795 75%); }
+#calm .bar i { display: block; height: 100%; min-width: 3px; border-radius: 4px; background: var(--c); }
 #reef-text { line-height: 1.45; }
 
 #month-label { display: block; margin: 18px 0 8px; font: 600 20px/1.2 "IBM Plex Mono", Consolas, monospace; }
@@ -86,28 +96,39 @@ footer { position: absolute; left: 20px; right: 430px; bottom: 10px; font-size: 
 footer { width: fit-content; padding: 3px 8px; border-radius: 6px; }
 .near footer { background: rgba(3, 7, 18, .7); }
 
-@media (max-height: 760px) and (min-width: 761px) {
+@media (max-height: 820px) and (min-width: 761px) {
   #panel { top: 14px; padding: 16px; max-height: calc(100% - 28px); }
   #screen { padding: 14px; }
   #month-label { margin: 12px 0 2px; }
-  .note { margin-top: 8px; }
+  .note { margin-top: 6px; }
+  #reef-now strong { font-size: 42px; }
+  #chart { margin: 8px 0; }
+  #month { height: 38px; }
 }
 @media (max-width: 760px) {
   header { top: 0; left: 0; right: 0; padding: 10px 14px; border-radius: 0; }
   h1 { font-size: 22px; }
+  #summary { max-width: none; margin-top: 2px; font-size: 13px; }
+  #summary span { display: none; }
   header ul { grid-template-columns: repeat(3, auto); justify-content: space-between; margin-top: 6px; }
   header li { grid-template-columns: 17px auto; }
   header .dot { width: 10px; height: 10px; }
   header li, header span { font-size: 13px; }
-  #panel { inset: auto 0 0; width: auto; max-height: 64%; padding: 10px 12px 8px; border-radius: 16px 16px 0 0; }
+  #panel { inset: auto 0 0; width: auto; max-height: 56%; padding: 10px 12px 8px; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; }
+  #panel > * { flex: none; }
+  #screen, .note { order: 1; } /* suwak zawsze widoczny na górze panelu */
+  #screen { margin-top: 8px; }
   #screen { padding: 10px 12px; }
   h2 { font-size: 20px; } #reef-country, #reef-now span { font-size: 13px; }
   #reef-now strong { font-size: 34px; }
   #chart { margin: 6px 0; }
   #reef-text { font-size: 14px; line-height: 1.3; }
-  #month-label { margin: 8px 0 0; font-size: 17px; }
+  #calm { margin-bottom: 6px; padding: 6px 0; font-size: 14px; }
+  #calm .bar { margin: 4px 0 3px; height: 6px; }
+  #calm .hint { font-size: 12.5px; }
+  #month-label { margin: 0; font-size: 17px; }
   #month { height: 38px; }
   .note { margin-top: 4px; font-size: 11.5px; line-height: 1.3; }
   footer { position: static; display: none; }
-  #home { left: 12px; bottom: auto; top: 86px; }
+  #home { left: 12px; bottom: auto; top: 112px; }
 }

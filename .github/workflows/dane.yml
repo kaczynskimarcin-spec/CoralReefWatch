@@ -1,0 +1,50 @@
+# Codziennie pobiera nowe dane z NOAA i publikuje je na stronie.
+# Ręczne uruchomienie: zakładka Actions -> "Aktualizacja danych" -> Run workflow.
+name: Aktualizacja danych
+
+on:
+  schedule:
+    - cron: "17 20 * * *" # 20:17 UTC, po codziennej publikacji NOAA
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [data/reefs.json, scripts/fetch_dhw.py, .github/workflows/dane.yml]
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency: aktualizacja-danych
+
+jobs:
+  aktualizuj:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # Gdy NOAA nie odpowiada lub dane mają braki, skrypt kończy się błędem i zostają poprzednie dane.
+      - name: Pobierz dane z NOAA
+        run: python3 scripts/fetch_dhw.py
+
+      - name: Zapisz, jeśli coś się zmieniło
+        id: zapis
+        run: |
+          if git diff --quiet -- data/dhw.json; then
+            echo "Brak nowych danych."
+            exit 0
+          fi
+          last=$(python3 -c "import json; print(json.load(open('data/dhw.json'))['last_day'])")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Dane NOAA do $last" -- data/dhw.json
+          git pull --rebase
+          git push
+          echo "nowe=tak" >> "$GITHUB_OUTPUT"
+
+      # Zapis zrobiony przez automat nie odświeża GitHub Pages sam z siebie.
+      - name: Opublikuj stronę
+        if: steps.zapis.outputs.nowe == 'tak'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"

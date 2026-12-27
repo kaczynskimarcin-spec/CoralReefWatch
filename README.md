@@ -1,6 +1,6 @@
 # Stres cieplny raf koralowych
 
-Interaktywny globus: które z 28 znanych raf są zagrożone bieleniem i jak to się zmieniało przez 10 lat.
+Interaktywny globus: które z 29 znanych raf są zagrożone bieleniem i jak to się zmieniało przez 10 lat.
 
 ## Uruchomienie u siebie
 
@@ -10,11 +10,15 @@ W terminalu, w folderze projektu:
 
 Potem otwórz w przeglądarce http://localhost:8000. Samo kliknięcie `index.html` nie wystarczy, bo przeglądarka zablokuje wczytanie danych.
 
-## Odświeżenie danych
+## Aktualizacja danych
+
+Dzieje się sama: GitHub codziennie wieczorem uruchamia `.github/workflows/dane.yml`, pobiera dane z NOAA i publikuje stronę. Przebieg widać w zakładce **Actions**, tam też można uruchomić ją ręcznie (Run workflow). Gdy NOAA nie odpowiada, zostają poprzednie dane.
+
+Ręcznie na komputerze:
 
     python scripts/fetch_dhw.py
 
-Skrypt pobiera najnowsze dane z NOAA i nadpisuje `data/dhw.json`. Trwa to około pół minuty i nie wymaga instalowania bibliotek.
+Skrypt nie wymaga instalowania bibliotek. Przed własnymi zmianami zrób `git pull`, bo automat zapisuje dane w repozytorium.
 
 ## Publikacja na GitHub Pages
 
@@ -34,11 +38,14 @@ Skrypt pobiera najnowsze dane z NOAA i nadpisuje `data/dhw.json`. Trwa to około
 - Wartość dotyczy całego regionu rafy. NOAA liczy ją z 90. percentyla stresu cieplnego, więc opisuje mocniej nagrzaną część regionu i może być wyższa niż w pojedynczym miejscu.
 - Punkt na globusie to znana rafa z tego regionu. Liczba w panelu dotyczy całego regionu.
 - Mgiełka jest **poglądowa**: jej kolor wynika z prawdziwego DHW rafy, ale kształt i zasięg są tylko ozdobą, a nie pomiarem.
+- „Spokój od progu 8” to czas od ostatniego miesiąca, w którym DHW regionu wyniosło co najmniej 8. Dane na stronie obejmują 10 lat, więc wcześniejszych przekroczeń nie widać. Przekroczenie progu nie oznacza, że bielenie na pewno wystąpiło.
+- „Co najmniej 9–12 lat” na odbudowę pochodzi z badania raf Palau. W innych miejscach może to trwać krócej lub dłużej.
 
 ## Źródła
 
 - Dane: NOAA Coral Reef Watch, Version 3.1 Daily 5km Satellite Regional Virtual Station Time Series Data (produkt eksperymentalny). College Park, Maryland, USA: NOAA Coral Reef Watch. https://coralreefwatch.noaa.gov/product/vs/data.php
 - Zdjęcia z bliska: Sentinel-2 cloudless – https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024), CC BY-NC-SA 4.0. **Tylko użytek niekomercyjny.**
-- Zdjęcia z daleka: NASA GIBS, Blue Marble. https://earthdata.nasa.gov/gibs
+- Zdjęcia z daleka: NASA Blue Marble Next Generation, grudzień 2004 (kafelki w `data/earth`), a przy zbliżaniu NASA GIBS. https://earthdata.nasa.gov/gibs
 - Globus: MapLibre GL JS (licencja BSD-3-Clause).
 - Opisy raf w `data/reefs.json` są napisane dla tego projektu, nie pochodzą z NOAA.
+- Czas odbudowy: Gouezo i in. (2019), Proceedings of the Royal Society B. https://pmc.ncbi.nlm.nih.gov/articles/PMC6408889/
