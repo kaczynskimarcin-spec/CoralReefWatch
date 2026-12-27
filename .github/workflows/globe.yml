@@ -1,0 +1,50 @@
+# Codziennie pobiera dane dla podstrony globe/ i publikuje je.
+# Ręczne uruchomienie: zakładka Actions -> "Aktualizacja globusa 214 raf" -> Run workflow.
+name: Aktualizacja globusa 214 raf
+
+on:
+  schedule:
+    - cron: "43 6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/fetch_globe.py, .github/workflows/globe.yml]
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency: aktualizacja-danych # ta sama grupa co dane.yml, żeby zapisy się nie zderzały
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # Gdy API nie odpowiada, skrypt kończy się błędem i zostają poprzednie dane.
+      - name: Pobierz dane
+        run: python3 scripts/fetch_globe.py
+
+      - name: Zapisz, jeśli coś się zmieniło
+        id: save
+        run: |
+          if git diff --quiet -- globe/data/reefs.json; then
+            echo "Brak nowych danych."
+            exit 0
+          fi
+          last=$(python3 -c "import json; print(json.load(open('globe/data/reefs.json'))['weeks'][-1])")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Dane globusa do $last" -- globe/data/reefs.json
+          git pull --rebase
+          git push
+          echo "changed=yes" >> "$GITHUB_OUTPUT"
+
+      # Zapis zrobiony przez automat nie odświeża GitHub Pages sam z siebie.
+      - name: Opublikuj stronę
+        if: steps.save.outputs.changed == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"

@@ -1,0 +1,352 @@
+// ── Color helpers ──────────────────────────────────────────────
+const COLORS = {
+  0: '#00e5a0',
+  1: '#f5c842',
+  2: '#ff7c2a',
+  3: '#ff2d55',
+  4: '#ff0066',
+};
+
+// NOAA Coral Reef Watch scale: levels 3 to 7 are Bleaching Alert 1 to 5
+const LABELS = {
+  0: 'No Stress',
+  1: 'Bleaching Watch',
+  2: 'Bleaching Warning',
+};
+
+const NO_DATA_COLOR = '#8a93a3';
+
+function stressColor(level) {
+  if (level == null) return NO_DATA_COLOR;
+  return COLORS[Math.min(level, 4)] || COLORS[0];
+}
+
+function stressLabel(level) {
+  if (level == null) return 'No Data';
+  return LABELS[level] || `Bleaching Alert ${level - 2}`;
+}
+
+// ── Sonar Audio ─────────────────────────────────────────────────
+const sonarAudio = new Audio('audios/dragon-studio-submarine-sonar-386154.mp3');
+sonarAudio.loop = true;
+sonarAudio.volume = 0;
+
+let sonarFadeInterval = null;
+
+function startSonar(stress) {
+  sonarAudio.playbackRate = 0.6 + (stress / 4) * 1.4; // 0.6x (calm) → 2.0x (critical)
+  sonarAudio.play().catch(() => {});
+
+  clearInterval(sonarFadeInterval);
+  sonarFadeInterval = setInterval(() => {
+    sonarAudio.volume = Math.min(0.5, sonarAudio.volume + 0.05);
+    if (sonarAudio.volume >= 0.5) clearInterval(sonarFadeInterval);
+  }, 30);
+}
+
+function stopSonar() {
+  clearInterval(sonarFadeInterval);
+  sonarFadeInterval = setInterval(() => {
+    sonarAudio.volume = Math.max(0, sonarAudio.volume - 0.05);
+    if (sonarAudio.volume <= 0) {
+      clearInterval(sonarFadeInterval);
+      sonarAudio.pause();
+    }
+  }, 30);
+}
+
+// ── Heatmap color ramp ──────────────────────────────────────────
+const HEATMAP_COLOR_STOPS = [
+  { t: 0.00, r: 0,   g: 229, b: 160 },
+  { t: 0.33, r: 245, g: 200, b: 66  },
+  { t: 0.66, r: 255, g: 124, b: 42  },
+  { t: 1.00, r: 255, g: 0,   b: 102 },
+];
+
+function reefColorRamp(t) {
+  const stops = HEATMAP_COLOR_STOPS;
+  let lo = stops[0], hi = stops[stops.length - 1];
+  for (let i = 0; i < stops.length - 1; i++) {
+    if (t >= stops[i].t && t <= stops[i + 1].t) { lo = stops[i]; hi = stops[i + 1]; break; }
+  }
+  const f = lo.t === hi.t ? 0 : (t - lo.t) / (hi.t - lo.t);
+  const lerp = (a, b) => Math.round(a + (b - a) * f);
+  const alpha = Math.min(1, t * 1.5 + 0.1);
+  return `rgba(${lerp(lo.r, hi.r)},${lerp(lo.g, hi.g)},${lerp(lo.b, hi.b)},${alpha.toFixed(2)})`;
+}
+
+function heatmapColorFactory(_layerObj) {
+  return reefColorRamp;
+}
+
+// ── Heat stress plain-English summary ──────────────────────────
+function dhwSummary(dhw, stress) {
+  if (stress == null) return 'No measurements for this reef in this week.';
+  if (stress === 0) return 'No heat stress at this reef right now.';
+  if (stress === 1) return 'Water is warmer than usual. Heat stress may start to build.';
+  if (stress === 2) return 'Heat stress is building. Bleaching is possible at this reef.';
+  if (stress === 3) return 'Significant heat stress. Risk of bleaching across the reef.';
+  if (stress === 4) return 'Severe heat stress. Risk of bleaching and death of heat-sensitive corals.';
+  if (stress === 5) return 'Severe heat stress. Risk of death for many coral species.';
+  if (stress === 6) return 'Extreme heat stress. Risk of losing more than half of the corals.';
+  return 'Extreme heat stress. Risk of losing nearly all corals.';
+}
+
+// ── Tooltip ──────────────────────────────────────────────────────
+const tooltip = document.getElementById('tooltip');
+let mouseX = 0, mouseY = 0;
+document.addEventListener('mousemove', e => { mouseX = e.clientX; mouseY = e.clientY; });
+
+function handleHover(point) {
+  if (!point) {
+    tooltip.classList.remove('visible');
+    if (hoveredPoint !== null) {
+      hoveredPoint = null;
+      globe.ringsData([]);
+      stopSonar();
+    }
+    return;
+  }
+
+  // Update beacon ring on new point
+  if (point !== hoveredPoint) {
+    hoveredPoint = point;
+    const stress = Math.min(point.stress_level ?? 0, 4); // the beacon is fastest from Alert 2 up
+    const color = stressColor(point.stress_level);
+    const period    = 1400 - stress * 220;  // 1400ms (calm) → 520ms (critical)
+    const speed     = 1.0  + stress * 0.55; // 1.0 → 3.2
+    const ringCount = 1    + stress;        // 1 ring (calm) → 5 rings (critical)
+    const offsets   = Array.from({ length: ringCount }, (_, i) => (i - (ringCount - 1) / 2) * 0.18);
+    globe.ringsData(offsets.map(offset => ({
+      latitude:  point.latitude,
+      longitude: point.longitude,
+      color:     t => `${color}${Math.round((1 - t * t) * 210).toString(16).padStart(2, '0')}`,
+      maxRadius: 3.5 + offset,
+      speed,
+      period,
+    })));
+    point.stress_level == null ? stopSonar() : startSonar(stress);
+  }
+
+  const stress = point.stress_level;
+  const color  = stressColor(stress);
+
+  document.getElementById('tt-name').textContent      = point.name;
+  document.getElementById('tt-region').textContent    = `${point.subregion} · ${point.region}`;
+  document.getElementById('tt-sst').textContent       = point.sst_max != null ? `${point.sst_max.toFixed(2)} °C` : '—';
+  document.getElementById('tt-threshold').textContent = point.bleaching_threshold != null ? `${point.bleaching_threshold.toFixed(2)} °C` : '—';
+  document.getElementById('tt-dhw').textContent       = point.dhw != null ? point.dhw.toFixed(1) : '—';
+
+  const badge = document.getElementById('tt-stress-badge');
+  badge.textContent      = stressLabel(stress);
+  badge.style.background = color + '22';
+  badge.style.color      = color;
+  badge.style.border     = `1px solid ${color}55`;
+
+  document.getElementById('tt-summary').textContent = dhwSummary(point.dhw, stress);
+
+  let x = mouseX + 16, y = mouseY - 16;
+  if (x + 260 > window.innerWidth)  x = mouseX - 260 - 32;
+  if (y + 200 > window.innerHeight) y = window.innerHeight - 208;
+  if (y < 8) y = 8;
+  tooltip.style.left = `${x}px`;
+  tooltip.style.top  = `${y}px`;
+  tooltip.classList.add('visible');
+}
+
+// ── Globe setup ─────────────────────────────────────────────────
+const globe = Globe()
+  .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-night.jpg')
+  .backgroundImageUrl('https://unpkg.com/three-globe/example/img/night-sky.png')
+  .atmosphereColor('#1a4a7a')
+  .atmosphereAltitude(0.18)
+  .pointsData([])
+  .pointLat(d => d.latitude)
+  .pointLng(d => d.longitude)
+  .pointColor(d => stressColor(d.stress_level))
+  .pointRadius(d => 0.3 + (d.stress_level ?? 0) * 0.15)
+  .pointLabel(() => '')
+  .pointAltitude(0.01)
+  .pointResolution(24)
+  .heatmapsData([])
+  .heatmapPoints(layer => layer.points)
+  .heatmapPointLat(p => p.latitude)
+  .heatmapPointLng(p => p.longitude)
+  .heatmapPointWeight(p => p.weight)
+  .heatmapBandwidth(2.5)
+  .heatmapColorSaturation(1.8)
+  .heatmapBaseAltitude(0.01)
+  .heatmapTopAltitude(0.12)
+  .heatmapColorFn(heatmapColorFactory)
+  .onPointHover(handleHover)
+  .ringsData([])
+  .ringLat(r => r.latitude)
+  .ringLng(r => r.longitude)
+  .ringColor(r => r.color)
+  .ringMaxRadius(r => r.maxRadius)
+  .ringPropagationSpeed(r => r.speed)
+  .ringRepeatPeriod(r => r.period)
+  .ringAltitude(0.011)
+  (document.getElementById('globe-container'));
+
+// Auto-rotate
+globe.controls().autoRotate = true;
+globe.controls().autoRotateSpeed = 0.4;
+globe.controls().enableZoom = true;
+
+let idleTimer;
+const IDLE_MS = 60000;
+function resetIdleTimer() {
+  clearTimeout(idleTimer);
+  globe.controls().autoRotate = false;
+  idleTimer = setTimeout(() => { globe.controls().autoRotate = true; }, IDLE_MS);
+}
+globe.controls().addEventListener('start', resetIdleTimer);
+window.addEventListener('resize', () => globe.width(window.innerWidth).height(window.innerHeight));
+
+// ── View toggle ─────────────────────────────────────────────────
+let isHeatmapMode = false;
+let currentPoints = [];
+let hoveredPoint = null;
+let pulseFrame = 0;
+
+// One layer object for the whole session: a new one would blank the heatmap on every week change.
+const heatmapLayer = { points: [] };
+
+function buildHeatmapLayer(points) {
+  return Object.assign(heatmapLayer, {
+    points: points.filter(p => p.stress_level != null).map(p => ({
+      latitude:  p.latitude,
+      longitude: p.longitude,
+      weight:    0.1 + (p.stress_level / 4) * 0.9,
+    })),
+  });
+}
+
+function applyStationsView(points) {
+  globe.heatmapsData([]).pointsData(points);
+  globe.onPointHover(handleHover);
+}
+
+function applyHeatmapView(points) {
+  globe.pointsData([]).heatmapsData([buildHeatmapLayer(points)]).ringsData([]);
+  tooltip.classList.remove('visible');
+  hoveredPoint = null;
+  stopSonar();
+  globe.onPointHover(null);
+}
+
+document.getElementById('view-toggle').addEventListener('change', function () {
+  isHeatmapMode = this.checked;
+  isHeatmapMode ? applyHeatmapView(currentPoints) : applyStationsView(currentPoints);
+});
+
+// ── Stats ───────────────────────────────────────────────────────
+function updateStats(points) {
+  const counts = { healthy: 0, watch: 0, alert: 0, severe: 0 };
+  points.forEach(p => {
+    const l = p.stress_level;
+    if (l == null) return;
+    if (l === 0) counts.healthy++;
+    else if (l === 1) counts.watch++;
+    else if (l === 2) counts.alert++;
+    else counts.severe++;
+  });
+  document.getElementById('stat-total').textContent   = points.length;
+  document.getElementById('stat-healthy').textContent = counts.healthy;
+  document.getElementById('stat-watch').textContent   = counts.watch;
+  document.getElementById('stat-alert').textContent   = counts.alert;
+  document.getElementById('stat-severe').textContent  = counts.severe;
+
+  const threatened = counts.watch + counts.alert + counts.severe;
+  document.getElementById('status-text').textContent =
+    threatened > 0 ? `${threatened} REEFS UNDER STRESS`
+    : counts.healthy > 0 ? 'NO STRESS DETECTED' : 'NO DATA';
+}
+
+// ── Time slider ─────────────────────────────────────────────────
+const PLAY_STEP_MS = 250;
+const playButton = document.getElementById('play');
+const weekInput  = document.getElementById('week');
+const weekLabel  = document.getElementById('week-label');
+let weeks = [];
+let playTimer = null;
+
+function formatDay(iso) {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+  });
+}
+
+// Points keep their identity between weeks, so the globe animates them instead of redrawing.
+function showWeek(index) {
+  currentPoints.forEach(p => {
+    p.stress_level = p.history.stress_level[index];
+    p.sst_max      = p.history.sst_max[index];
+    p.dhw          = p.history.dhw[index];
+  });
+  const day = formatDay(weeks[index]);
+  weekInput.value = index;
+  weekInput.setAttribute('aria-valuetext', `Week ending ${day}`);
+  weekLabel.textContent = day;
+  updateStats(currentPoints);
+
+  if (isHeatmapMode) {
+    applyHeatmapView(currentPoints);
+    return;
+  }
+  const hovered = hoveredPoint;
+  applyStationsView(currentPoints);
+  if (hovered) {
+    hoveredPoint = null; // redraw the beacon and tooltip with this week's values
+    handleHover(hovered);
+  }
+}
+
+function stopPlaying() {
+  clearTimeout(playTimer);
+  playTimer = null;
+  playButton.classList.remove('playing');
+  playButton.setAttribute('aria-label', 'Play');
+}
+
+function startPlaying() {
+  const last = weeks.length - 1;
+  if (Number(weekInput.value) === last) showWeek(0);
+  playButton.classList.add('playing');
+  playButton.setAttribute('aria-label', 'Pause');
+  // The next step is timed after the frame is drawn, because the heatmap needs longer than one step.
+  const step = () => {
+    const next = Number(weekInput.value) + 1;
+    showWeek(next);
+    if (next === last) stopPlaying();
+    else playTimer = setTimeout(() => { playTimer = setTimeout(step, PLAY_STEP_MS / 2); }, PLAY_STEP_MS / 2);
+  };
+  playTimer = setTimeout(step, PLAY_STEP_MS);
+}
+
+playButton.addEventListener('click', () => { playTimer ? stopPlaying() : startPlaying(); });
+weekInput.addEventListener('input', () => { stopPlaying(); showWeek(Number(weekInput.value)); });
+
+// ── Main ────────────────────────────────────────────────────────
+// data/reefs.json is refreshed once a day by .github/workflows/globe.yml
+async function main() {
+  try {
+    const res = await fetch('data/reefs.json', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`data/reefs.json: HTTP ${res.status}`);
+    const data = await res.json();
+    weeks = data.weeks;
+    currentPoints = data.stations.map(({ stress_level, sst_max, dhw, ...station }) => (
+      { ...station, history: { stress_level, sst_max, dhw } }
+    ));
+    weekInput.max = weeks.length - 1;
+    showWeek(weeks.length - 1);
+    document.getElementById('loading').classList.add('hidden');
+  } catch (err) {
+    console.error('Failed to load reef data:', err);
+    document.getElementById('loading').querySelector('p').textContent =
+      'ERROR LOADING DATA — CHECK CONSOLE';
+  }
+}
+
+main();

@@ -30,6 +30,7 @@ header { position: absolute; top: 12px; left: 12px; padding: 16px; border-radius
 .near header { background: rgba(6, 12, 28, .74); }
 h1 { font-size: 30px; line-height: 1.15; font-weight: 600; text-shadow: 0 0 12px var(--space); }
 #summary { max-width: 310px; margin-top: 8px; font-size: 15px; color: var(--muted); text-shadow: 0 0 8px var(--space); }
+#more { display: block; max-width: 125px; line-height: 1.3; margin-top: 14px; font-size: 15px; color: var(--ink); pointer-events: auto; }
 #summary b { color: var(--ink); font-weight: 600; }
 header ul { list-style: none; padding: 0; margin-top: 16px; display: grid; gap: 14px; }
 header li { display: grid; grid-template-columns: 22px auto; align-items: center; line-height: 1.2; }
@@ -108,6 +109,8 @@ footer { width: fit-content; padding: 3px 8px; border-radius: 6px; }
 @media (max-width: 760px) {
   header { top: 0; left: 0; right: 0; padding: 10px 14px; border-radius: 0; }
   h1 { font-size: 22px; }
+  #more { position: absolute; top: 14px; right: 14px; margin: 0; font-size: 14px; }
+  #more span { display: none; }
   #summary { max-width: none; margin-top: 2px; font-size: 13px; }
   #summary span { display: none; }
   header ul { grid-template-columns: repeat(3, auto); justify-content: space-between; margin-top: 6px; }
