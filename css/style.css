@@ -1,0 +1,89 @@
+:root {
+  --navy: #040d1f;
+  --surface: rgba(7, 26, 51, .9);
+  --line: #24405f;
+  --ink: #eef5fc;
+  --muted: #a9bdd3;
+  --low: #22b8cf;
+  --mid: #fbb315;
+  --high: #ee3e4b;
+  --gap: 20px;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  background: radial-gradient(circle at 50% 42%, #0c2a52, var(--navy) 62%);
+  color: var(--ink);
+  font: 15px/1.45 "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+#map { position: absolute; inset: 0; background: none; }
+.maplibregl-canvas:focus-visible, button:focus-visible, input:focus-visible, a:focus-visible {
+  outline: 2px solid var(--ink); outline-offset: 2px;
+}
+
+header { position: absolute; top: var(--gap); left: var(--gap); pointer-events: none; }
+h1 { font-size: 28px; line-height: 1.15; font-weight: 650; letter-spacing: -.01em; text-wrap: balance; }
+header p { color: var(--muted); margin-top: 4px; }
+
+.legend { position: absolute; left: var(--gap); top: 108px; width: 270px; }
+.legend h2 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.legend ul { list-style: none; padding: 0; }
+.legend li { display: grid; grid-template-columns: 18px 36px 1fr auto; align-items: center; gap: 6px; padding: 4px 0; }
+.legend output { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.legend span, .legend small { color: var(--muted); }
+.legend small { font-size: 13px; font-weight: 400; }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px 2px var(--c); }
+.low { --c: var(--low); } .mid { --c: var(--mid); } .high { --c: var(--high); }
+
+#panel {
+  position: absolute; right: var(--gap); top: var(--gap); width: 370px;
+  max-height: calc(100% - 210px); overflow: auto;
+  padding: 18px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line);
+}
+#panel h2 { font-size: 21px; line-height: 1.2; font-weight: 650; padding-right: 40px; }
+#reef-country, #reef-now span, #chart-note { color: var(--muted); }
+#reef-now { display: flex; align-items: center; gap: 10px; margin: 12px 0 8px; }
+#reef-now strong { font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+#chart-note { font-size: 13px; margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+#close {
+  position: absolute; top: 6px; right: 6px; width: 44px; height: 44px;
+  border: 0; background: none; color: var(--ink); font-size: 26px; cursor: pointer;
+}
+#chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+#chart text { fill: var(--muted); font-size: 11px; }
+#chart .line { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; }
+#chart .base { stroke: var(--line); }
+#chart .t4 { stroke: var(--mid); } #chart .t8 { stroke: var(--high); }
+#chart .cursor { stroke: var(--ink); stroke-opacity: .6; }
+#chart circle { stroke: var(--navy); stroke-width: 2; fill: var(--c); }
+
+footer {
+  position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none;
+  padding: 26px var(--gap) max(12px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--navy) 40%);
+  font-size: 13px; color: var(--muted); text-align: center;
+}
+footer a { color: var(--ink); } footer b { color: var(--ink); font-weight: 600; }
+footer a, footer input { pointer-events: auto; }
+.time { max-width: 860px; margin: 0 auto 8px; }
+#month-label { display: block; font-size: 20px; font-weight: 650; color: var(--ink); }
+#month { display: block; width: 100%; height: 32px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+#years { display: flex; font-variant-numeric: tabular-nums; }
+#years span { flex: 1; text-align: left; }
+
+@media (max-width: 760px) {
+  :root { --gap: 14px; }
+  h1 { font-size: 22px; }
+  .legend { top: 72px; width: auto; right: var(--gap); font-size: 13px; }
+  .legend h2 { font-size: 13px; margin-bottom: 2px; }
+  .legend li { padding: 0; grid-template-columns: 18px 30px auto auto; justify-content: start; }
+  .legend output { font-size: 15px; margin-left: 4px; }
+  footer { font-size: 12px; line-height: 1.35; }
+  #panel { left: var(--gap); width: auto; top: auto; bottom: 182px; max-height: calc(100% - 290px); padding: 12px 14px; }
+  #panel h2 { font-size: 18px; }
+  #chart svg { max-height: 150px; }
+  #reef-now { margin: 6px 0 4px; } #reef-now strong { font-size: 24px; }
+  #chart-note { margin-bottom: 4px; }
+  body.open .legend, body.open header { display: none; }
+}
