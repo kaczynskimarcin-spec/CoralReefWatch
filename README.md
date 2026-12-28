@@ -1,18 +1,18 @@
 # CoralReefWatch
 
-Chciałem zobaczyć, jak długo woda wokół raf utrzymuje się powyżej lokalnego progu bielenia. Na globusie możesz wybrać jedną z 214 stacji i prześledzić ostatnie dwa lata tydzień po tygodniu.
+I wanted to see how long the water around coral reefs stays above the local bleaching threshold. Pick one of 214 stations on the globe and follow two years of readings, week by week.
 
-[Otwórz mapę](https://kaczynskimarcin-spec.github.io/CoralReefWatch/)
+[Explore the map](https://kaczynskimarcin-spec.github.io/CoralReefWatch/)
 
-![Mapa stresu cieplnego w okolicach Indonezji i Australii](docs/screenshots/globe.png)
+![Heat stress around Indonesia and northern Australia](docs/screenshots/globe.png)
 
-## Osiem tygodni u wybrzeży Egiptu
+## Eight weeks off the coast of Egypt
 
-| Egipt, 23 sierpnia 2025 | Egipt, 18 października 2025 |
+| Egypt, 23 August 2025 | Egypt, 18 October 2025 |
 | :---: | :---: |
-| ![Alert poziomu 3](docs/screenshots/aug.png) | ![Brak bieżącego alertu](docs/screenshots/oct.png) |
-| 32,02 °C · Alert 3 | 29,98 °C · Brak alertu |
+| ![Bleaching Alert Level 3](docs/screenshots/aug.png) | ![No current heat stress](docs/screenshots/oct.png) |
+| 32.02 °C · Alert 3 | 29.98 °C · No Stress |
 
-W październiku woda była już o 2 °C chłodniejsza. Punkt na mapie znów był zielony. Czy rafa zdążyła się zregenerować? Tego z samych pomiarów temperatury nie wiemy.
+By October, the water had cooled by about 2 °C and the dot on the map was green again. Had the reef recovered? Temperature readings alone can’t tell us.
 
-Dane pochodzą z NOAA Coral Reef Watch za pośrednictwem [Coral API](https://api.coral.tsr.lol). [Źródła kodu i licencja](NOTICE.md)
+Data from NOAA Coral Reef Watch via the [Coral API](https://api.coral.tsr.lol). [Code credits and license](NOTICE.md)
