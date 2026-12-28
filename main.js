@@ -81,15 +81,11 @@ function heatmapColorFactory(_layerObj) {
 
 // ── Heat stress plain-English summary ──────────────────────────
 function dhwSummary(dhw, stress) {
-  if (stress == null) return 'No measurements for this reef in this week.';
-  if (stress === 0) return 'No heat stress at this reef right now.';
-  if (stress === 1) return 'Water is warmer than usual. Heat stress may start to build.';
-  if (stress === 2) return 'Heat stress is building. Bleaching is possible at this reef.';
-  if (stress === 3) return 'Significant heat stress. Risk of bleaching across the reef.';
-  if (stress === 4) return 'Severe heat stress. Risk of bleaching and death of heat-sensitive corals.';
-  if (stress === 5) return 'Severe heat stress. Risk of death for many coral species.';
-  if (stress === 6) return 'Extreme heat stress. Risk of losing more than half of the corals.';
-  return 'Extreme heat stress. Risk of losing nearly all corals.';
+  if (stress == null) return 'No measurements';
+  return [
+    'Not too hot', 'Getting warm', 'Bleaching possible', 'Bleaching likely',
+    'Sensitive corals may die', 'Many corals may die', 'Most corals may die', 'Nearly all corals may die',
+  ][stress];
 }
 
 // ── Tooltip ──────────────────────────────────────────────────────
@@ -159,7 +155,7 @@ function handleHover(point) {
 
 // ── Globe setup ─────────────────────────────────────────────────
 const globe = Globe()
-  .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-night.jpg')
+  .globeImageUrl('images/earth-night-4k.jpg')
   .backgroundImageUrl('https://unpkg.com/three-globe/example/img/night-sky.png')
   .atmosphereColor('#4cb8e0')
   .atmosphereAltitude(0.2)
@@ -192,14 +188,75 @@ const globe = Globe()
   .ringAltitude(0.011)
   (document.getElementById('globe-container'));
 
-// Brighter Earth: the map also glows on its own, without the grey glare near the pole
-globe.onGlobeReady(() => {
+// ── Real day and night ──────────────────────────────────────────
+// Daylight falls where the Sun is right now; the other side shows the night map with city lights.
+const sun = { value: null };
+
+function sunPosition(now = new Date()) {
+  const rad = Math.PI / 180;
+  const day = (now - Date.UTC(2000, 0, 1, 12)) / 864e5;
+  const g = (357.529 + 0.98560028 * day) * rad;
+  const mean = 280.459 + 0.98564736 * day;
+  const long = (mean + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * rad;
+  const tilt = 23.439 * rad;
+  const ascension = Math.atan2(Math.cos(tilt) * Math.sin(long), Math.cos(long)) / rad;
+  const sidereal = 280.4606 + 360.9856473 * day; // degrees at Greenwich
+  return {
+    lat: Math.asin(Math.sin(tilt) * Math.sin(long)) / rad,
+    lng: ((((ascension - sidereal + 180) % 360) + 360) % 360) - 180,
+  };
+}
+
+function moveSun() {
+  const { lat, lng } = sunPosition();
+  const { x, y, z } = globe.getCoords(lat, lng);
+  sun.value = globe.camera().position.clone().set(x, y, z).normalize();
+}
+
+async function loadMap(url, like) {
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const map = like.clone();
+  map.source = new like.source.constructor(image);
+  map.anisotropy = globe.renderer().capabilities.getMaxAnisotropy(); // sharp near the edge too
+  map.needsUpdate = true;
+  return map;
+}
+
+globe.onGlobeReady(async () => {
   const earth = globe.globeMaterial();
-  earth.emissiveMap = earth.map;
+  const first = earth.map;
+  const dayMap = { value: first };
+  const useNight = map => { earth.map = earth.emissiveMap = map; };
+  useNight(first);
   earth.emissive.set('#ffffff');
-  earth.emissiveIntensity = 1.6;
+  earth.emissiveIntensity = 0.95;
   earth.specular.set('#000000');
+  moveSun();
+  setInterval(moveSun, 60000);
+  earth.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, { sun, dayMap });
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'varying vec3 vSpot;\nvoid main() {\nvSpot = mat3(modelMatrix) * position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', 'uniform vec3 sun;\nuniform sampler2D dayMap;\nvarying vec3 vSpot;\nvoid main() {')
+      .replace('#include <opaque_fragment>', `
+        float daylight = smoothstep(-0.12, 0.2, dot(normalize(vSpot), sun));
+        outgoingLight = mix(outgoingLight, texture2D(dayMap, vMapUv).rgb * 1.15, daylight);
+        #include <opaque_fragment>`);
+  };
   earth.needsUpdate = true;
+
+  // 8K maps for big screens, 4K for phones and older graphics cards
+  const big = Math.max(innerWidth, innerHeight) > 1000 && globe.renderer().capabilities.maxTextureSize >= 8192;
+  const size = big ? '8k' : '4k';
+  try {
+    dayMap.value = await loadMap(`images/earth-day-${size}.jpg`, first);
+    if (big) { useNight(await loadMap('images/earth-night-8k.jpg', first)); first.dispose(); }
+  } catch (err) {
+    console.error('Sharper Earth failed to load:', err);
+  }
 });
 
 // Start over the Coral Triangle, where most stations are

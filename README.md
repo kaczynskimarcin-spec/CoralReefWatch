@@ -36,6 +36,7 @@ Ręcznie: zakładka **Actions → Dane i publikacja → Run workflow**, albo na 
 ## Źródła
 
 - Dane: https://api.coral.tsr.lol, na podstawie NOAA Coral Reef Watch.
+- Zdjęcia Ziemi: NASA Blue Marble i Black Marble (NASA GIBS). Granica dnia i nocy wynika z aktualnego położenia Słońca.
 - Biblioteka: globe.gl. Dźwięk sonaru: dragon-studio.
 - Informacja o licencji: [NOTICE.md](NOTICE.md).
 

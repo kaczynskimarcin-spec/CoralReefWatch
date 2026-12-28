@@ -107,7 +107,6 @@
 
   <!-- Legend -->
   <div id="legend">
-    <div class="legend-title">Stress Level</div>
     <div class="legend-item">
       <div class="legend-dot" style="background:var(--healthy)"></div>
       <span>No Stress</span>
@@ -177,15 +176,15 @@
     <div class="tt-name" id="tt-name"></div>
     <div class="tt-region" id="tt-region"></div>
     <div class="tt-row">
-      <span class="tt-row-label">Ocean Temp</span>
+      <span class="tt-row-label">Water</span>
       <span id="tt-sst">—</span>
     </div>
     <div class="tt-row">
-      <span class="tt-row-label">Bleaching Threshold</span>
+      <span class="tt-row-label">Limit</span>
       <span id="tt-threshold">—</span>
     </div>
     <div class="tt-row">
-      <span class="tt-row-label">Degree Heating Weeks</span>
+      <span class="tt-row-label">DHW</span>
       <span id="tt-dhw">—</span>
     </div>
     <div class="tt-summary" id="tt-summary"></div>
@@ -196,21 +195,11 @@
 
 
   <!-- Glossary -->
-  <div id="glossary">
-    <div class="glossary-title">Glossary</div>
-    <div class="glossary-item">
-      <div class="glossary-label">Ocean Temp</div>
-      <div class="glossary-desc">The hottest the sea surface has been recently at this reef.</div>
-    </div>
-    <div class="glossary-item">
-      <div class="glossary-label">Bleaching Threshold</div>
-      <div class="glossary-desc">Above this temperature, corals begin to bleach and expel their algae.</div>
-    </div>
-    <div class="glossary-item">
-      <div class="glossary-label">Degree Heating Weeks</div>
-      <div class="glossary-desc">The instantaneous value of a coral reef's accumlated bleaching stress, scored over the lastest 12-week time period</div>
-   </div>
-  </div>
+  <dl id="glossary">
+    <dt>DHW</dt><dd>heat over 12 weeks</dd>
+    <dt>4+</dt><dd>bleaching likely</dd>
+    <dt>8+</dt><dd>corals may die</dd>
+  </dl>
 
   <!-- Globe.gl -->
   <script src="https://unpkg.com/globe.gl@2.45.3/dist/globe.gl.min.js"></script>

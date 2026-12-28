@@ -131,35 +131,21 @@ header {
 /* ── Legend ── */
 #legend {
   position: fixed;
-  right: 28px;
+  right: 32px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 10;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  background: rgba(7,32,48,0.75);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 16px;
-  backdrop-filter: blur(12px);
-}
-
-.legend-title {
-  font-family: 'Space Mono', monospace;
-  font-size: 0.55rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin-bottom: 4px;
+  gap: 12px;
+  text-shadow: 0 0 8px var(--bg);
 }
 
 .legend-item {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-family: 'Space Mono', monospace;
-  font-size: 0.62rem;
+  font-size: 0.8rem;
   color: var(--text);
 }
 
@@ -170,52 +156,23 @@ header {
 }
 
 
-/* ── Glossary panel ── */
+/* ── Glossary: three facts, no frame ── */
 #glossary {
   position: fixed;
-  left: 28px;
+  left: 32px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 10;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  background: rgba(7,32,48,0.75);
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 16px;
-  backdrop-filter: blur(12px);
-  max-width: 180px;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 12px 14px;
+  align-items: baseline;
+  font-size: 0.8rem;
+  text-shadow: 0 0 8px var(--bg);
 }
 
-.glossary-title {
-  font-family: 'Space Mono', monospace;
-  font-size: 0.55rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin-bottom: 2px;
-}
-
-.glossary-item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.glossary-label {
-  font-family: 'Figtree', sans-serif;
-  font-size: 0.70rem;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.glossary-desc {
-  font-family: 'Space Mono', monospace;
-  font-size: 0.58rem;
-  color: var(--muted);
-  line-height: 1.5;
-}
+#glossary dt { font-weight: 800; }
+#glossary dd { color: #9fb2cd; }
 
 /* ── Tooltip ── */
 #tooltip {
@@ -343,20 +300,20 @@ header {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #ffb3a6;
-  border-color: rgba(255, 125, 107, 0.5);
-  background: rgba(255, 125, 107, 0.14);
+  color: var(--healthy);
+  border-color: rgba(0, 229, 160, 0.5);
+  background: rgba(0, 229, 160, 0.14);
 }
 #donate-btn svg {
   width: 18px; height: 18px;
-  fill: none; stroke: #ff7d6b; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round;
+  fill: none; stroke: var(--healthy); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round;
 }
 
 #donate-btn:hover, #info-btn:hover {
   background: rgba(88, 213, 240, 0.22);
   transform: translateY(-2px);
 }
-#donate-btn:hover { background: rgba(255, 125, 107, 0.26); }
+#donate-btn:hover { background: rgba(0, 229, 160, 0.26); }
 
 /* ── Time slider ── */
 #timeline {
@@ -421,6 +378,9 @@ header {
   #donate-btn { bottom: 98px; left: 16px; }
   #info-btn { display: block; bottom: 98px; left: auto; right: 16px; }
   body:not(.show-info) :is(#legend, #glossary) { display: none; }
+  #legend, #glossary { top: auto; bottom: 226px; transform: none; padding: 14px 16px; border-radius: 16px; background: rgba(7, 32, 48, 0.88); }
+  #legend { right: 16px; }
+  #glossary { left: 16px; }
   header { flex-wrap: wrap; gap: 10px; padding: 16px; }
   #status-badge { width: 100%; }
   #stats-bar { padding: 24px 16px 20px; }
