@@ -2,6 +2,7 @@
 
 Standard library only. If the API is down or answers with too little data,
 the script stops with an error and the previous file stays untouched.
+If only some readings are missing, the ones saved earlier are kept.
 """
 import json
 import sys
@@ -15,6 +16,7 @@ API = "https://api.coral.tsr.lol"
 OUTPUT = Path(__file__).resolve().parent.parent / "data" / "reefs.json"
 WEEKS = 105  # two years, counting both ends
 DAYS = WEEKS * 7 + 14  # small reserve for stations that report late
+READINGS = ("stress_level", "sst_max", "dhw")
 MAX_FAILED = 0.1  # more failed stations than this means an API problem
 
 
@@ -40,14 +42,37 @@ def observations(station):
         return None
 
 
+def saved_observations(saved):
+    """Readings from the previous file: {station: {date: reading}}, each under its real date."""
+    result = {}
+    for station in saved["stations"]:
+        ages = station.get("days_old") or [0] * len(saved["weeks"])
+        result[station["slug"]] = {
+            (date.fromisoformat(end) - timedelta(days=age)).isoformat(): {key: station[key][i] for key in READINGS}
+            for i, (end, age) in enumerate(zip(saved["weeks"], ages))
+            if station["stress_level"][i] is not None
+        }
+    return result
+
+
+def merge(earlier, downloaded):
+    """New readings win. An earlier one stays only where the API has none."""
+    fresh = {day: row for day, row in (downloaded or {}).items() if row.get("stress_level") is not None}
+    return {**earlier, **fresh}
+
+
 def weekly(days, week_ends):
     """Newest observation from each 7-day week. A week without any stays null."""
-    result = {"stress_level": [], "sst_max": [], "dhw": []}
+    result = {key: [] for key in READINGS}
+    ages = []  # days between the observation and the end of its week
     for end in week_ends:
-        week = (days.get((end - timedelta(days=back)).isoformat()) for back in range(7))
-        row = next((r for r in week if r and r.get("stress_level") is not None), {})
+        week = ((back, days.get((end - timedelta(days=back)).isoformat())) for back in range(7))
+        age, row = next(((back, r) for back, r in week if r and r.get("stress_level") is not None), (0, {}))
+        ages.append(age)
         for key, values in result.items():
             values.append(row.get(key))
+    if any(ages):
+        result["days_old"] = ages
     return result
 
 
@@ -64,24 +89,26 @@ def main():
 
     newest = max(date.fromisoformat(day) for days in downloaded if days for day in days)
     # The API sometimes answers with an older copy; never go back in time
+    earlier = {}
     if OUTPUT.exists():
-        saved = json.loads(OUTPUT.read_text(encoding="utf-8"))["weeks"][-1]
-        if newest.isoformat() < saved:
-            print(f"The API has data to {newest}, but the file already has {saved}, keeping it.")
+        saved = json.loads(OUTPUT.read_text(encoding="utf-8"))
+        if newest.isoformat() < saved["weeks"][-1]:
+            print(f"The API has data to {newest}, but the file already has {saved['weeks'][-1]}, keeping it.")
             return
+        earlier = saved_observations(saved)
     week_ends = [newest - timedelta(weeks=back) for back in reversed(range(WEEKS))]
     fields = ("slug", "name", "latitude", "longitude", "region", "subregion", "bleaching_threshold")
     result = {
         "source": API,
         "weeks": [end.isoformat() for end in week_ends],
         "stations": [
-            {**{key: station[key] for key in fields}, **weekly(days or {}, week_ends)}
+            {**{key: station[key] for key in fields}, **weekly(merge(earlier.get(station["slug"], {}), days), week_ends)}
             for station, days in zip(stations, downloaded)
         ],
     }
     OUTPUT.parent.mkdir(exist_ok=True)
     OUTPUT.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
-    print(f"{len(stations)} stations, {failed} without data, weeks {week_ends[0]} to {newest}")
+    print(f"{len(stations)} stations, {failed} not answering, weeks {week_ends[0]} to {newest}")
 
 
 if __name__ == "__main__":

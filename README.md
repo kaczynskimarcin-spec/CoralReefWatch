@@ -15,4 +15,21 @@ I wanted to see how long the water around coral reefs stays above the local blea
 
 By October, the water had cooled by about 2 °C and the dot on the map was green again. Had the reef recovered? Temperature readings alone can’t tell us.
 
+## Development
+
+The project started from ReefWatch (see [credits](NOTICE.md)). Since then it has gained:
+
+- two years of weekly history with a time slider, refreshed every day by GitHub Actions
+- a heatmap calculated in the browser, replacing the library version that leaked memory
+- 8K Earth images with day and night following the real Sun
+- layouts for phones, upright and sideways
+
+If the API fails, the last saved readings stay. Weeks with no reading are shown as “No Data”, never filled in.
+
+```
+python -m http.server              # open http://localhost:8000
+python -m unittest discover tests  # test the data script
+python scripts/fetch_data.py       # download fresh data
+```
+
 Data from NOAA Coral Reef Watch via the [Coral API](https://api.coral.tsr.lol). [Code credits and license](NOTICE.md)

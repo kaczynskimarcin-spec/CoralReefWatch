@@ -25,6 +25,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Nieudany test zatrzymuje aktualizację i publikację.
+      - name: Testy
+        run: python3 -m unittest discover -v tests
+
       # Gdy API nie odpowiada, skrypt kończy się błędem i zostają poprzednie dane.
       - name: Pobierz dane
         if: github.event_name != 'push'
