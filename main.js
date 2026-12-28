@@ -75,10 +75,6 @@ function reefColorRamp(t) {
   return `rgba(${lerp(lo.r, hi.r)},${lerp(lo.g, hi.g)},${lerp(lo.b, hi.b)},${alpha.toFixed(2)})`;
 }
 
-function heatmapColorFactory(_layerObj) {
-  return reefColorRamp;
-}
-
 // ── Heat stress plain-English summary ──────────────────────────
 function dhwSummary(dhw, stress) {
   if (stress == null) return 'No measurements';
@@ -167,16 +163,10 @@ const globe = Globe()
   .pointLabel(() => '')
   .pointAltitude(0.01)
   .pointResolution(24)
-  .heatmapsData([])
-  .heatmapPoints(layer => layer.points)
-  .heatmapPointLat(p => p.latitude)
-  .heatmapPointLng(p => p.longitude)
-  .heatmapPointWeight(p => p.weight)
-  .heatmapBandwidth(2.5)
-  .heatmapColorSaturation(1.8)
-  .heatmapBaseAltitude(0.01)
-  .heatmapTopAltitude(0.01) // flat: same height everywhere
-  .heatmapColorFn(heatmapColorFactory)
+  // An empty, very coarse heatmap: only its material is used, see "Heatmap" below
+  .heatmapsData([[[0, 0]]])
+  .heatmapPointWeight(0)
+  .heatmapBandwidth(90)
   .onPointHover(handleHover)
   .ringsData([])
   .ringLat(r => r.latitude)
@@ -192,7 +182,8 @@ const globe = Globe()
 // Daylight falls where the Sun is right now; the other side shows the night map with city lights.
 const sun = { value: null };
 // The heatmap layer tints the whole globe turquoise; the stations view gets the same tint here.
-const tint = { value: 0.1 };
+const TINT = 0.1;
+const tint = { value: 0 };
 
 function sunPosition(now = new Date()) {
   const rad = Math.PI / 180;
@@ -273,6 +264,7 @@ function drawStars() {
 
 globe.onGlobeReady(async () => {
   drawStars();
+  buildHeatmap();
   const earth = globe.globeMaterial();
   const first = earth.map;
   const dayMap = { value: first };
@@ -328,32 +320,95 @@ globe.controls().addEventListener('start', resetIdleTimer);
 window.addEventListener('resize', () => globe.width(window.innerWidth).height(window.innerHeight));
 
 // ── View toggle ─────────────────────────────────────────────────
-let isHeatmapMode = false;
+let isHeatmapMode = true;
 let currentPoints = [];
 let hoveredPoint = null;
 let pulseFrame = 0;
 
-// One layer object for the whole session: a new one would blank the heatmap on every week change.
-const heatmapLayer = { points: [] };
+// ── Heatmap ─────────────────────────────────────────────────────
+// Same look as the globe.gl heatmap, but calculated here: the library starts a new
+// WebGPU engine on every change and never closes it, which ate memory until the tab crashed.
+const HEATMAP_SPREAD_DEG = 2.5;
+const HEATMAP_SATURATION = 1.8;
+const HEATMAP_COLORS = Array.from({ length: 100 }, (_, i) => {
+  const [r, g, b, alpha] = reefColorRamp(i / 99).match(/[\d.]+/g).map(Number);
+  const linear = c => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  return [linear(r), linear(g), linear(b), alpha];
+});
+let heatmap = null;
 
-function buildHeatmapLayer(points) {
-  return Object.assign(heatmapLayer, {
-    points: points.filter(p => p.stress_level != null).map(p => ({
-      latitude:  p.latitude,
-      longitude: p.longitude,
-      weight:    0.1 + (p.stress_level / 4) * 0.9,
-    })),
-  });
+function buildHeatmap() {
+  let sample;
+  globe.scene().traverse(o => { if (o.__globeObjType === 'heatmap') sample = o; });
+  if (!sample) { requestAnimationFrame(buildHeatmap); return; }
+
+  const geometry = new sample.geometry.constructor(100, 504, 252);
+  const position = geometry.attributes.position;
+  const Attribute = position.constructor;
+  geometry.setAttribute('r', new Attribute(new Float32Array(position.count).fill(101), 1)); // flat, just above the ground
+  geometry.setAttribute('color', new Attribute(new Float32Array(position.count * 4), 4));
+  const mesh = new sample.constructor(geometry, sample.material.clone());
+  mesh.material.onBeforeCompile = sample.material.onBeforeCompile;
+  mesh.raycast = () => {}; // hoverHeatmap does this much faster
+  globe.scene().add(mesh);
+  globe.heatmapsData([]);
+
+  heatmap = { mesh, reach: new Map(), heat: new Float32Array(position.count) };
+  drawHeatmap(currentPoints);
+}
+
+// Which grid points a reef warms up, and how much. Calculated once per reef.
+function heatmapReach(point) {
+  let reach = heatmap.reach.get(point);
+  if (reach) return reach;
+  const at = heatmap.mesh.geometry.attributes.position.array;
+  const { x, y, z } = globe.getCoords(point.latitude, point.longitude, 0);
+  const spread = HEATMAP_SPREAD_DEG * Math.PI / 180;
+  const limit = Math.cos(4 * spread) * 1e4; // both vectors are 100 long
+  const spots = [], shares = [];
+  for (let i = 0; i < at.length; i += 3) {
+    const dot = at[i] * x + at[i + 1] * y + at[i + 2] * z;
+    if (dot <= limit) continue;
+    spots.push(i / 3);
+    shares.push(Math.exp(-((Math.acos(Math.min(1, dot / 1e4)) / spread) ** 2) / 2));
+  }
+  reach = { spots: Uint32Array.from(spots), shares: Float32Array.from(shares) };
+  heatmap.reach.set(point, reach);
+  return reach;
+}
+
+function drawHeatmap(points) {
+  if (!heatmap) return; // drawn as soon as the globe is ready
+  const { mesh, heat } = heatmap;
+  mesh.visible = isHeatmapMode && points.length > 0;
+  tint.value = mesh.visible ? 0 : TINT; // the heatmap brings its own
+  if (!mesh.visible) return;
+
+  heat.fill(0);
+  for (const point of points) {
+    if (point.stress_level == null) continue;
+    const weight = 0.1 + (point.stress_level / 4) * 0.9;
+    const { spots, shares } = heatmapReach(point);
+    for (let i = 0; i < spots.length; i++) heat[spots[i]] += shares[i] * weight;
+  }
+  let max = 1e-15;
+  for (const value of heat) if (value > max) max = value;
+  const color = mesh.geometry.attributes.color;
+  for (let i = 0; i < heat.length; i++) {
+    color.array.set(HEATMAP_COLORS[Math.min(99, Math.floor(heat[i] / max * HEATMAP_SATURATION * 100))], i * 4);
+  }
+  color.needsUpdate = true;
 }
 
 function applyStationsView(points) {
-  globe.heatmapsData([]).pointsData(points).enablePointerInteraction(true);
+  drawHeatmap(points);
+  globe.pointsData(points).enablePointerInteraction(true);
   globe.onPointHover(handleHover);
 }
 
 function applyHeatmapView(points) {
-  // The library's own hover search is very slow on the heatmap mesh; hoverHeatmap replaces it
-  globe.pointsData([]).heatmapsData([buildHeatmapLayer(points)]).ringsData([]).enablePointerInteraction(false);
+  drawHeatmap(points);
+  globe.pointsData([]).ringsData([]).enablePointerInteraction(false); // hoverHeatmap replaces it
   tooltip.classList.remove('visible');
   hoveredPoint = null;
   stopSonar();
@@ -401,8 +456,7 @@ globeBox.addEventListener('pointerleave', e => {
 });
 
 document.getElementById('view-toggle').addEventListener('change', function () {
-  isHeatmapMode = this.checked;
-  tint.value = isHeatmapMode ? 0 : 0.1; // the heatmap brings its own
+  isHeatmapMode = !this.checked;
   isHeatmapMode ? applyHeatmapView(currentPoints) : applyStationsView(currentPoints);
 });
 
