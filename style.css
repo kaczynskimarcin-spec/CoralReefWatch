@@ -339,10 +339,24 @@ header {
 
 #info-btn { display: none; cursor: pointer; } /* phones only */
 
+#donate-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffb3a6;
+  border-color: rgba(255, 125, 107, 0.5);
+  background: rgba(255, 125, 107, 0.14);
+}
+#donate-btn svg {
+  width: 18px; height: 18px;
+  fill: none; stroke: #ff7d6b; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round;
+}
+
 #donate-btn:hover, #info-btn:hover {
   background: rgba(88, 213, 240, 0.22);
   transform: translateY(-2px);
 }
+#donate-btn:hover { background: rgba(255, 125, 107, 0.26); }
 
 /* ── Time slider ── */
 #timeline {

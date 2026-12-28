@@ -64,7 +64,7 @@ jobs:
 
       - name: Spakuj stronę
         if: steps.tryb.outputs.tryb == 'workflow'
-        run: mkdir _site && cp -r index.html *.css *.js *.svg data _site/ && if [ -d audios ]; then cp -r audios _site/; fi
+        run: mkdir _site && cp -r index.html *.css *.js *.svg data audios _site/
 
       - uses: actions/upload-pages-artifact@v4
         if: steps.tryb.outputs.tryb == 'workflow'
