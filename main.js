@@ -130,7 +130,8 @@ function handleHover(point) {
   const color  = stressColor(stress);
 
   document.getElementById('tt-name').textContent      = point.name;
-  document.getElementById('tt-region').textContent    = `${point.subregion} · ${point.region}`;
+  document.getElementById('tt-region').textContent    =
+    point.subregion.startsWith('Other ') ? point.region : point.subregion;
   document.getElementById('tt-sst').textContent       = point.sst_max != null ? `${point.sst_max.toFixed(2)} °C` : '—';
   document.getElementById('tt-threshold').textContent = point.bleaching_threshold != null ? `${point.bleaching_threshold.toFixed(2)} °C` : '—';
   document.getElementById('tt-dhw').textContent       = point.dhw != null ? point.dhw.toFixed(1) : '—';

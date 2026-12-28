@@ -64,6 +64,16 @@ header {
   text-transform: uppercase;
 }
 
+#source {
+  justify-self: end;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  text-decoration: none;
+}
+#source:hover { color: var(--text); }
+
 /* ── Stats bar ── */
 #stats-bar {
   position: fixed;
