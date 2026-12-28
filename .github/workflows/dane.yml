@@ -1,6 +1,6 @@
-# Codziennie pobiera dane o rafach i publikuje je na stronie.
-# Ręczne uruchomienie: zakładka Actions -> "Aktualizacja danych" -> Run workflow.
-name: Aktualizacja danych
+# Publikuje stronę po każdej zmianie, a raz dziennie pobiera też nowe dane o rafach.
+# Ręczne uruchomienie: zakładka Actions -> "Dane i publikacja" -> Run workflow.
+name: Dane i publikacja
 
 on:
   schedule:
@@ -8,27 +8,29 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [scripts/fetch_data.py, .github/workflows/dane.yml]
 
 permissions:
   contents: write
   pages: write
+  id-token: write
 
-concurrency: aktualizacja-danych
+concurrency: dane-i-publikacja
 
 jobs:
-  update:
+  dane:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      tryb: ${{ steps.tryb.outputs.tryb }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # Gdy API nie odpowiada, skrypt kończy się błędem i zostają poprzednie dane.
       - name: Pobierz dane
+        if: github.event_name != 'push'
         run: python3 scripts/fetch_data.py
 
       - name: Zapisz, jeśli coś się zmieniło
-        id: save
         run: |
           if git diff --quiet -- data/reefs.json; then
             echo "Brak nowych danych."
@@ -40,11 +42,40 @@ jobs:
           git commit -m "Dane do $last" -- data/reefs.json
           git pull --rebase
           git push
-          echo "changed=yes" >> "$GITHUB_OUTPUT"
 
-      # Zapis zrobiony przez automat nie odświeża GitHub Pages sam z siebie.
-      - name: Opublikuj stronę
-        if: steps.save.outputs.changed == 'yes' || github.event_name != 'schedule'
+      # Pages ma dwa tryby (Settings -> Pages -> Source): "workflow" albo "legacy", czyli z gałęzi.
+      - name: Sprawdź tryb Pages
+        id: tryb
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tryb=$(gh api "repos/${{ github.repository }}/pages" --jq .build_type) || {
+            echo "::error::Pages jest wyłączone. Włącz je w Settings -> Pages."
+            exit 1
+          }
+          echo "::notice::Tryb Pages: $tryb"
+          echo "tryb=$tryb" >> "$GITHUB_OUTPUT"
+
+      - name: Opublikuj z gałęzi
+        if: steps.tryb.outputs.tryb == 'legacy'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X POST "repos/${{ github.repository }}/pages/builds"
+
+      - name: Spakuj stronę
+        if: steps.tryb.outputs.tryb == 'workflow'
+        run: mkdir _site && cp -r index.html *.css *.js *.svg data _site/ && if [ -d audios ]; then cp -r audios _site/; fi
+
+      - uses: actions/upload-pages-artifact@v4
+        if: steps.tryb.outputs.tryb == 'workflow'
+
+  publikacja:
+    needs: dane
+    if: needs.dane.outputs.tryb == 'workflow'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.wdroz.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: wdroz
