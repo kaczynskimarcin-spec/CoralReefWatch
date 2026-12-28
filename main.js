@@ -191,6 +191,8 @@ const globe = Globe()
 // ── Real day and night ──────────────────────────────────────────
 // Daylight falls where the Sun is right now; the other side shows the night map with city lights.
 const sun = { value: null };
+// The heatmap layer tints the whole globe turquoise; the stations view gets the same tint here.
+const tint = { value: 0.1 };
 
 function sunPosition(now = new Date()) {
   const rad = Math.PI / 180;
@@ -282,15 +284,17 @@ globe.onGlobeReady(async () => {
   moveSun();
   setInterval(moveSun, 60000);
   earth.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, { sun, dayMap });
+    Object.assign(shader.uniforms, { sun, dayMap, tint });
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', 'varying vec3 vSpot;\nvoid main() {\nvSpot = mat3(modelMatrix) * position;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'uniform vec3 sun;\nuniform sampler2D dayMap;\nvarying vec3 vSpot;\nvoid main() {')
+      .replace('void main() {', 'uniform vec3 sun;\nuniform float tint;\nuniform sampler2D dayMap;\nvarying vec3 vSpot;\nvoid main() {')
       .replace('#include <opaque_fragment>', `
         float daylight = smoothstep(-0.12, 0.2, dot(normalize(vSpot), sun));
         outgoingLight = mix(outgoingLight, texture2D(dayMap, vMapUv).rgb * 1.15, daylight);
-        #include <opaque_fragment>`);
+        #include <opaque_fragment>`)
+      .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0., .898, .627), tint);`);
   };
   earth.needsUpdate = true;
 
@@ -398,6 +402,7 @@ globeBox.addEventListener('pointerleave', e => {
 
 document.getElementById('view-toggle').addEventListener('change', function () {
   isHeatmapMode = this.checked;
+  tint.value = isHeatmapMode ? 0 : 0.1; // the heatmap brings its own
   isHeatmapMode ? applyHeatmapView(currentPoints) : applyStationsView(currentPoints);
 });
 
