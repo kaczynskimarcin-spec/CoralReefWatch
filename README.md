@@ -42,7 +42,7 @@ Potem otwórz http://localhost:8000. Samo kliknięcie `index.html` nie wystarczy
 
 GitHub raz dziennie pobiera dane i zapisuje je w `data/reefs.json`. Gdy API nie odpowiada, zostają poprzednie.
 
-Ręcznie: **Actions → Aktualizacja danych → Run workflow** albo `python scripts/fetch_data.py`. Przed własnymi zmianami zrób `git pull`.
+Ręcznie: **Actions → Dane i publikacja → Run workflow** albo `python scripts/fetch_data.py`. Przed własnymi zmianami zrób `git pull`.
 
 Poprzednia wersja strony (29 raf, 10 lat) jest na gałęzi `stary-globus`.
 
