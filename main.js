@@ -156,7 +156,6 @@ function handleHover(point) {
 // ── Globe setup ─────────────────────────────────────────────────
 const globe = Globe()
   .globeImageUrl('images/earth-night-4k.jpg')
-  .backgroundImageUrl('https://unpkg.com/three-globe/example/img/night-sky.png')
   .atmosphereColor('#4cb8e0')
   .atmosphereAltitude(0.2)
   .pointsData([])
@@ -224,7 +223,53 @@ async function loadMap(url, like) {
   return map;
 }
 
+// ── Stars ───────────────────────────────────────────────────────
+// Drawn by the graphics card instead of a picture, so they stay sharp on any screen.
+function drawStars() {
+  const sky = globe.scene().children.find(o => o.isMesh && o.geometry.type === 'SphereGeometry');
+  if (!sky) return;
+  sky.material.side = 1; // seen from the inside
+  sky.material.depthWrite = false;
+  sky.material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'varying vec3 vSky;\nvoid main() {\nvSky = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', `
+        varying vec3 vSky;
+        vec4 random(vec3 p) {
+          vec4 q = fract(p.xyzx * vec4(.1031, .1030, .0973, .1099));
+          q += dot(q, q.wzxy + 33.33);
+          return fract((q.xxyz + q.yzzw) * q.zywx);
+        }
+        // At most one star in each square of a grid laid over the six sides of a cube
+        vec3 stars(vec3 dir, float pixel, float grid, float amount, float size) {
+          vec3 a = abs(dir);
+          float axis = a.x > a.y && a.x > a.z ? 0. : a.y > a.z ? 1. : 2.;
+          vec3 d = axis == 0. ? dir : axis == 1. ? dir.yzx : dir.zxy;
+          float side = sign(d.x);
+          vec2 cell = floor(d.yz / abs(d.x) * grid);
+          vec4 r = random(vec3(cell + 200., axis * 2. + side + grid));
+          vec4 look = random(vec3(cell + 700., axis * 2. + side + grid));
+          vec3 star = normalize(vec3(side, (cell + .15 + .7 * r.xy) / grid));
+          float bright = pow(look.x, 3.);
+          float radius = max(size * (.6 + bright), pixel * .8);
+          float disc = 1. - smoothstep(radius - pixel * .5, radius + pixel * .5, length(d - star));
+          vec3 tint = mix(vec3(1., .88, .74), vec3(.76, .87, 1.), look.y);
+          return step(r.z, amount) * disc * (.25 + .75 * bright) * tint;
+        }
+        void main() {`)
+      .replace('#include <opaque_fragment>', `
+        vec3 dir = normalize(vSky);
+        float pixel = length(fwidth(dir)) * .7;
+        outgoingLight = stars(dir, pixel, 40., .5, .0007) + stars(dir, pixel, 16., .35, .0011);
+        #include <opaque_fragment>`);
+  };
+  sky.material.needsUpdate = true;
+  sky.visible = true;
+}
+
 globe.onGlobeReady(async () => {
+  drawStars();
   const earth = globe.globeMaterial();
   const first = earth.map;
   const dayMap = { value: first };
@@ -371,11 +416,6 @@ function updateStats(points) {
   document.getElementById('stat-watch').textContent   = counts.watch;
   document.getElementById('stat-alert').textContent   = counts.alert;
   document.getElementById('stat-severe').textContent  = counts.severe;
-
-  const threatened = counts.watch + counts.alert + counts.severe;
-  document.getElementById('status-text').textContent =
-    threatened > 0 ? `${threatened} REEFS UNDER STRESS`
-    : counts.healthy > 0 ? 'NO STRESS DETECTED' : 'NO DATA';
 }
 
 // ── Time slider ─────────────────────────────────────────────────
