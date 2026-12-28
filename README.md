@@ -1,42 +1,55 @@
-# CoralReef Watch
+<div align="center">
 
-Interaktywny globus 3D: 214 raf koralowych i ich stres cieplny, tydzień po tygodniu przez ostatnie 2 lata.
+<img src="favicon.svg" width="64" alt="">
 
-Strona: https://kaczynskimarcin-spec.github.io/CoralReef-Watch/
+# CoralReefWatch
 
-## Co jest na stronie
+**Interaktywny globus 3D: stres cieplny 214 raf koralowych, tydzień po tygodniu.**
 
-- **Stations:** każdy punkt to rafa, a kolor pokazuje poziom stresu.
-- **Heatmap:** mgiełka stresu. Po najechaniu myszką lub dotknięciu widać najbliższą rafę. Kolory są liczone osobno dla każdego tygodnia, więc czerwień w dwóch tygodniach nie oznacza tej samej wartości.
-- **Suwak z przyciskiem play:** 105 tygodni.
+### [🌍 Otwórz stronę](https://kaczynskimarcin-spec.github.io/CoralReefWatch/)
 
-| Kolor | Poziom NOAA |
-|---|---|
-| zielony | No Stress |
-| żółty | Bleaching Watch |
-| pomarańczowy | Bleaching Warning |
-| czerwony | Bleaching Alert 1 |
-| różowy | Bleaching Alert 2–5 |
-| szary | brak danych |
+<img src="docs/globus.webp" alt="Globus z punktami raf w kolorach poziomu stresu">
 
-Poziom oznacza **ryzyko, a nie potwierdzone bielenie**.
+</div>
 
-## Uruchomienie u siebie
+## Funkcje
 
-    python -m http.server 8000
+| 🪸 Szczegóły rafy | 🔥 Heatmapa |
+|:---:|:---:|
+| <img src="docs/rafa.webp" alt="Okienko z danymi wybranej rafy"> | <img src="docs/heatmapa.webp" alt="Heatmapa stresu cieplnego"> |
+| Temperatura, próg bielenia i poziom stresu | Gdzie stres się skupia (kolory liczone osobno dla każdego tygodnia) |
+| **⏯️ Suwak czasu** | **📱 Telefon** |
+| <img src="docs/suwak.webp" alt="Suwak ustawiony na wrzesień 2026, widok na Karaiby"> | <img src="docs/telefon.webp" alt="Trzy widoki strony na telefonie"> |
+| 2 lata danych, z przyciskiem play | Działa też na małym ekranie |
+
+## Poziomy stresu
+
+🟢 No Stress · 🟡 Watch · 🟠 Warning · 🔴 Alert 1 · 🩷 Alert 2–5 · ⚪ brak danych
+
+> Poziom oznacza **ryzyko, a nie potwierdzone bielenie**.
+
+## Uruchomienie
+
+```bash
+python -m http.server 8000
+```
 
 Potem otwórz http://localhost:8000. Samo kliknięcie `index.html` nie wystarczy.
 
-## Aktualizacja danych
+<details>
+<summary><b>Aktualizacja danych</b></summary>
+<br>
 
-Raz dziennie GitHub uruchamia `.github/workflows/dane.yml`, a ten `scripts/fetch_data.py`, który zapisuje `data/reefs.json`. Strona czyta tylko ten plik. Każdy tydzień to najnowszy pomiar z jego 7 dni. Gdy API nie odpowiada, zostają poprzednie dane.
+GitHub raz dziennie pobiera dane i zapisuje je w `data/reefs.json`. Gdy API nie odpowiada, zostają poprzednie.
 
-Ręcznie: zakładka **Actions → Aktualizacja danych → Run workflow**, albo na komputerze `python scripts/fetch_data.py`. Przed własnymi zmianami zrób `git pull`.
-
-## Źródła i autorzy
-
-- Globus powstał na podstawie projektu ReefWatch (FullyHacks 2026), autorzy: Cody Le, Tom Thach, Richard i makardric. README oryginału podaje licencję MIT. https://github.com/lecodyy/ReefWatch
-- Dane: https://api.coral.tsr.lol, na podstawie NOAA Coral Reef Watch.
-- Biblioteki: globe.gl i three.js.
+Ręcznie: **Actions → Aktualizacja danych → Run workflow** albo `python scripts/fetch_data.py`. Przed własnymi zmianami zrób `git pull`.
 
 Poprzednia wersja strony (29 raf, 10 lat) jest na gałęzi `stary-globus`.
+
+</details>
+
+## Źródła
+
+- **Dane:** [api.coral.tsr.lol](https://api.coral.tsr.lol), na podstawie NOAA Coral Reef Watch
+- **Globus:** na podstawie [ReefWatch](https://github.com/lecodyy/ReefWatch) (FullyHacks 2026, licencja MIT według README oryginału). Autorzy: Cody Le, Tom Thach, Richard i makardric
+- **Biblioteki:** [globe.gl](https://globe.gl) i [three.js](https://threejs.org)

@@ -19,7 +19,7 @@ MAX_FAILED = 0.1  # more failed stations than this means an API problem
 
 
 def get(path):
-    request = urllib.request.Request(API + path, headers={"User-Agent": "CoralReef-Watch data updater"})
+    request = urllib.request.Request(API + path, headers={"User-Agent": "CoralReefWatch data updater"})
     for wait in (2, 5, 15, None):
         try:
             with urllib.request.urlopen(request, timeout=60) as response:
