@@ -137,6 +137,7 @@ header {
   font-size: 0.8rem;
   color: var(--text);
 }
+.legend-item[hidden] { display: none; }
 
 .legend-dot {
   width: 10px; height: 10px;

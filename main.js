@@ -471,6 +471,7 @@ function updateStats(points) {
     else if (l === 2) counts.alert++;
     else counts.severe++;
   });
+  document.getElementById('legend-nodata').hidden = points.every(p => p.stress_level != null);
   document.getElementById('stat-total').textContent   = points.length;
   document.getElementById('stat-healthy').textContent = counts.healthy;
   document.getElementById('stat-watch').textContent   = counts.watch;
