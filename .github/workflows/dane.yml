@@ -1,14 +1,14 @@
-# Codziennie pobiera nowe dane z NOAA i publikuje je na stronie.
+# Codziennie pobiera dane o rafach i publikuje je na stronie.
 # Ręczne uruchomienie: zakładka Actions -> "Aktualizacja danych" -> Run workflow.
 name: Aktualizacja danych
 
 on:
   schedule:
-    - cron: "17 20 * * *" # 20:17 UTC, po codziennej publikacji NOAA
+    - cron: "43 6 * * *"
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [data/reefs.json, scripts/fetch_dhw.py, .github/workflows/dane.yml]
+    paths: [scripts/fetch_data.py, .github/workflows/dane.yml]
 
 permissions:
   contents: write
@@ -17,34 +17,34 @@ permissions:
 concurrency: aktualizacja-danych
 
 jobs:
-  aktualizuj:
+  update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
-      # Gdy NOAA nie odpowiada lub dane mają braki, skrypt kończy się błędem i zostają poprzednie dane.
-      - name: Pobierz dane z NOAA
-        run: python3 scripts/fetch_dhw.py
+      # Gdy API nie odpowiada, skrypt kończy się błędem i zostają poprzednie dane.
+      - name: Pobierz dane
+        run: python3 scripts/fetch_data.py
 
       - name: Zapisz, jeśli coś się zmieniło
-        id: zapis
+        id: save
         run: |
-          if git diff --quiet -- data/dhw.json; then
+          if git diff --quiet -- data/reefs.json; then
             echo "Brak nowych danych."
             exit 0
           fi
-          last=$(python3 -c "import json; print(json.load(open('data/dhw.json'))['last_day'])")
+          last=$(python3 -c "import json; print(json.load(open('data/reefs.json'))['weeks'][-1])")
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Dane NOAA do $last" -- data/dhw.json
+          git commit -m "Dane do $last" -- data/reefs.json
           git pull --rebase
           git push
-          echo "nowe=tak" >> "$GITHUB_OUTPUT"
+          echo "changed=yes" >> "$GITHUB_OUTPUT"
 
       # Zapis zrobiony przez automat nie odświeża GitHub Pages sam z siebie.
       - name: Opublikuj stronę
-        if: steps.zapis.outputs.nowe == 'tak'
+        if: steps.save.outputs.changed == 'yes' || github.event_name != 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X POST "repos/${{ github.repository }}/pages/builds"
