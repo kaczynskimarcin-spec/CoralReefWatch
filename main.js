@@ -269,10 +269,22 @@ function nearestReef(lat, lng) {
   return best;
 }
 
+// Where the cursor's line of sight meets the globe. globe.toGlobeCoords gives the same answer,
+// but it searches the whole heatmap mesh on every call, which makes the page stutter.
+function globeSpot(x, y, width, height) {
+  const camera = globe.camera();
+  const from = camera.position;
+  const ray = from.clone().set((x / width) * 2 - 1, 1 - (y / height) * 2, 0.5).unproject(camera).sub(from).normalize();
+  const b = from.dot(ray);
+  const d = b * b - from.lengthSq() + globe.getGlobeRadius() ** 2;
+  if (d < 0) return null; // past the edge of the globe
+  return globe.toGeoCoords(from.clone().addScaledVector(ray, -b - Math.sqrt(d)));
+}
+
 function hoverHeatmap(e) {
   if (!isHeatmapMode) return;
   const box = globeBox.getBoundingClientRect();
-  const spot = globe.toGlobeCoords(e.clientX - box.left, e.clientY - box.top);
+  const spot = globeSpot(e.clientX - box.left, e.clientY - box.top, box.width, box.height);
   handleHover(spot && nearestReef(spot.lat, spot.lng));
 }
 globeBox.addEventListener('pointermove', hoverHeatmap, true);
