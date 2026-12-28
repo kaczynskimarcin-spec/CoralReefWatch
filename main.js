@@ -381,6 +381,14 @@ function startPlaying() {
 playButton.addEventListener('click', () => { playTimer ? stopPlaying() : startPlaying(); });
 weekInput.addEventListener('input', () => { stopPlaying(); showWeek(Number(weekInput.value)); });
 
+// ── Legend and glossary behind a button (phones) ────────────────
+const infoButton = document.getElementById('info-btn');
+infoButton.addEventListener('click', () => {
+  const open = document.body.classList.toggle('show-info');
+  infoButton.setAttribute('aria-expanded', open);
+  infoButton.textContent = open ? 'Close' : 'Legend';
+});
+
 // ── Main ────────────────────────────────────────────────────────
 // data/reefs.json is refreshed once a day by .github/workflows/dane.yml
 async function main() {
