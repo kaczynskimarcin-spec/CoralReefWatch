@@ -2,7 +2,7 @@
 
 Interaktywny globus 3D: 214 raf koralowych i ich stres cieplny, tydzień po tygodniu przez ostatnie 2 lata.
 
-Strona: https://kaczynskimarcin-spec.github.io/CoralReef-Watch/
+Strona: https://kaczynskimarcin-spec.github.io/CoralReefWatch/
 
 ## Co jest na stronie
 
