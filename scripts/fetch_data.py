@@ -63,6 +63,12 @@ def main():
         sys.exit(f"No data for {failed} of {len(stations)} stations, keeping the old file.")
 
     newest = max(date.fromisoformat(day) for days in downloaded if days for day in days)
+    # The API sometimes answers with an older copy; never go back in time
+    if OUTPUT.exists():
+        saved = json.loads(OUTPUT.read_text(encoding="utf-8"))["weeks"][-1]
+        if newest.isoformat() < saved:
+            print(f"The API has data to {newest}, but the file already has {saved}, keeping it.")
+            return
     week_ends = [newest - timedelta(weeks=back) for back in reversed(range(WEEKS))]
     fields = ("slug", "name", "latitude", "longitude", "region", "subregion", "bleaching_threshold")
     result = {
